@@ -1,0 +1,17 @@
+{
+  "name": "in-this-town",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Write an \"In this town...\" script and AI builds it as a blocky game world, then films it like a short.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && vercel dev"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

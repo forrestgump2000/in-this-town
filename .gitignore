@@ -1,0 +1,7 @@
+node_modules/
+dist/
+public/index.html
+.vercel/
+.env
+.env.*
+.DS_Store

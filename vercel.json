@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "node scripts/build.mjs",
+  "outputDirectory": "public",
+  "headers": [
+    { "source": "/(.*)\\.(png|svg)", "headers": [{ "key": "cache-control", "value": "public, max-age=86400" }] }
+  ]
+}
