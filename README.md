@@ -8,7 +8,7 @@ Write a script that starts with **"In this town…"**, describe the place, and A
 
 - **AI director** (`api/direct.js`) — Claude reads your script and returns a scene plan: buildings, characters and outfits, and for every line a camera shot, who moves where, facial expressions and chat bubbles. Movements follow the words literally ("Bob never jumped" → Bob shakes his head; dialogue shows as a bubble instead of being acted out).
 - **Narrator** (`api/voice.js`) — ElevenLabs' stock **Adam** voice with word timestamps, so captions highlight in sync. Without a key, the page offers a free natural voice ([Kokoro](https://github.com/hexgrad/kokoro), loaded from jsDelivr and Hugging Face, about 90 MB once, then run in the browser), and otherwise uses the best voice on the device.
-- **Renderer** (`src/app.html`) — three.js: shiny plastic with sky reflections, a studded baseplate, brick walls and stepped roofs, 6-part blocky avatars, and a camera director with snap zooms, a whip-pan on the last shot, and angles that avoid buildings. Music and sound effects are synthesized with Web Audio.
+- **Renderer** (`src/app.html`) — three.js: shiny plastic with sky reflections, a studded baseplate, brick walls and stepped roofs, 6-part blocky avatars, walk-in buildings with furniture whose front folds away when the story goes inside, a route planner so people use doors and go around things, and a camera director with snap zooms, a whip-pan on the last shot, and angles that avoid buildings. Music and sound effects are synthesized with Web Audio.
 - **My videos** — every build is saved in the browser (up to 30) to replay, remix or delete.
 - **Quick build** works with no keys at all: it stages the script from keywords.
 

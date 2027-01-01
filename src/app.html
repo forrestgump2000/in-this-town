@@ -369,17 +369,17 @@ function roundBox(w, h, d, r) {
   }
   return geo;
 }
-const STUD_GEO = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 14);
+const STUD_GEO = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 14), PLATE_STUD = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 9);
 // A grid of studs on top of a w x d plate; skipW/skipD leaves out the part covered by the next layer
 const studM = new THREE.Matrix4();
-function studs(parent, w, d, color, x = 0, y = 0, z = 0, skipW = 0, skipD = 0, m) {
+function studs(parent, w, d, color, x = 0, y = 0, z = 0, skipW = 0, skipD = 0, m, geo = STUD_GEO) {
   const nx = Math.max(1, Math.floor(w + 0.05)), nz = Math.max(1, Math.floor(d + 0.05)), at = [];
   for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
     const sx = i - (nx - 1) / 2, sz = k - (nz - 1) / 2;
     if (Math.abs(sx) < skipW / 2 && Math.abs(sz) < skipD / 2) continue;
     at.push([sx, sz]);
   }
-  const im = new THREE.InstancedMesh(STUD_GEO, m || mat(color), at.length);
+  const im = new THREE.InstancedMesh(geo, m || mat(color), at.length);
   at.forEach(([sx, sz], i) => im.setMatrixAt(i, studM.makeTranslation(sx, 0, sz)));
   im.position.set(x, y + 0.1, z); im.castShadow = at.length < 400; im.receiveShadow = true;
   parent.add(im);
@@ -445,61 +445,104 @@ function signBoard(parent, text, w, h, x, y, z, bg = "#fff7d6", fg = "#2b1d0e") 
    ========================================================= */
 const glowers = [], flickers = [], spinners = [];
 let isNight = false;
-const PROP_R = { house: 5, shop: 6, tower: 5, tree: 2.5, pine: 2.5, car: 3, lamp: 1, rock: 2, fence: 4.5, fountain: 4.5, sign: 1.5, bench: 2, cactus: 1.5, snowman: 1.5, campfire: 2, tent: 3.5, well: 2.5, statue: 2.5, crate: 1.5, portal: 3, castle: 11, volcano: 12, school: 8, building: 6, palm: 2.5, pool: 5, rocket: 3 };
-const PROP_H = { house: 8, shop: 8, tower: 20, tree: 7, pine: 9, car: 2.6, lamp: 5.5, rock: 2, fence: 2, fountain: 4, sign: 4, bench: 1.5, cactus: 4, snowman: 5, campfire: 2, tent: 4, well: 4, statue: 7, crate: 2, portal: 7, castle: 16, volcano: 16, school: 10, building: 9, palm: 9, pool: 1, rocket: 14 };
+// Footprint radius and height in world units. People are about 5 tall, so doors are 6 and rooms are 8 or more.
+const PROP_R = { house: 9.5, shop: 11, tower: 10, tree: 3.6, pine: 4, car: 4.6, lamp: 1.2, rock: 2.4, fence: 4.5, fountain: 5.6, sign: 2.6, bench: 2.4, cactus: 2.2, snowman: 1.8, campfire: 2, tent: 6, well: 3.8, statue: 2.8, crate: 1.5, portal: 4, castle: 19, volcano: 18, school: 15, building: 11, palm: 3.4, pool: 8, rocket: 4.6 };
+const PROP_H = { house: 16, shop: 13, tower: 29, tree: 9.6, pine: 12, car: 4.6, lamp: 9, rock: 2.6, fence: 2.4, fountain: 5, sign: 6.2, bench: 2.4, cactus: 6, snowman: 6.6, campfire: 2, tent: 7.2, well: 6.6, statue: 8.5, crate: 2.2, portal: 9, castle: 27, volcano: 18, school: 17, building: 20, palm: 11, pool: 1, rocket: 22 };
+// extra scale for props that are modelled small
+const BASE = { tree: 1.5, pine: 1.5, palm: 1.3, car: 1.7, lamp: 1.65, rock: 1.3, fence: 1.2, fountain: 1.25, sign: 1.5, bench: 1.4, cactus: 1.4, snowman: 1.15, tent: 1.8, well: 1.55, statue: 1.2, portal: 1.3, castle: 1.7, volcano: 1.5, pool: 1.6, rocket: 1.6 };
+// Buildings people can walk into: width, depth, ground-floor height
+const ROOMS = { house: [14, 12, 8], shop: [18, 13, 9], building: [18, 13, 9], school: [26, 13, 9] };
+// distance from the middle to the front face, for the ones with a front
+const FRONT = { house: 6.3, shop: 6.8, building: 6.8, school: 6.8, tower: 7.3, castle: 10.6, tent: 4.4 };
+const DOOR_W = 3.8, DOOR_H = 6;
+
+// A hollow ground floor. The front is its own group so it can fold away when the camera films inside.
+function room(g, type, color, trim, floorCol, open) {
+  const [W, D, H] = ROOMS[type], t = 0.6;
+  bx(g, W + 0.8, 0.14, D + 0.8, "#aab2bd");
+  bx(g, W - 0.8, 0.1, D - 0.8, floorCol, 0, 0.12);
+  wall(g, W, H, t, color, 0, 0, -D / 2 + t / 2);
+  for (const sx of [-1, 1]) wall(g, t, H, D - 0.1, color, sx * (W / 2 - t / 2), 0, 0);
+  const front = new THREE.Group(); front.position.z = D / 2 - t / 2; g.add(front);
+  if (open) { // shopfront: pillars with an open view of the counter
+    for (const sx of [-1, 1]) wall(front, 1.6, H, t, color, sx * (W / 2 - 0.8), 0, 0);
+    wall(front, W - 3.2, H - 7.2, t, color, 0, 7.2, 0);
+    return;
+  }
+  const side = (W - DOOR_W) / 2, x0 = DOOR_W / 2 + side / 2;
+  for (const sx of [-1, 1]) {
+    wall(front, side, H, t, color, sx * x0, 0, 0);
+    const n = Math.max(1, Math.round(side / 5));
+    for (let i = 0; i < n; i++) framedWindow(front, sx * (DOOR_W / 2 + (i + 0.5) * side / n), 2.6, t / 2, 2.1, 2.5, trim);
+  }
+  wall(front, DOOR_W, H - DOOR_H, t, color, 0, DOOR_H, 0);
+  for (const sx of [-1, 1]) bx(front, 0.4, DOOR_H + 0.3, 0.9, trim, sx * (DOOR_W / 2 + 0.1), 0, 0.1);
+  bx(front, DOOR_W + 0.9, 0.5, 0.9, trim, 0, DOOR_H, 0.1);
+  g.userData.front = front;
+}
+// Shop counter / desk / kitchen table, with the same floor plan in every room (see SPOTS)
+function furnish(g, type, accent) {
+  const back = -ROOMS[type][1] / 2 + 0.6;
+  const wood = "#b9793d";
+  if (type === "house") {
+    bx(g, 2, 0.35, 3.6, wood, 2, 2, -2); for (const z of [-3.3, -0.7]) bx(g, 1.2, 1.9, 0.35, shade(wood, -0.08), 2, 0.1, z);
+    bx(g, 3, 1.3, 5, "#ffffff", -4.9, 0.1, back + 2.9); bx(g, 3.05, 0.5, 3.2, accent, -4.9, 1.2, back + 3.7); bx(g, 2.2, 0.5, 1, "#dfe9ff", -4.9, 1.4, back + 1);
+  } else {
+    bx(g, 1.7, 2.5, 6.4, "#ffffff", 2, 0.1, -2); bx(g, 2.1, 0.4, 6.8, accent, 2, 2.6, -2);
+    for (let i = 0; i < 3; i++) { bx(g, 5, 0.3, 1.2, wood, -4, 2 + i * 1.9, back + 0.6); for (let k = 0; k < 4; k++) bx(g, 0.8, 0.8, 0.8, pick(["#e0a04a", "#ffd23e", "#e5392f", "#2f7cf6"]), -5.7 + k * 1.15, 2.3 + i * 1.9, back + 0.6); }
+  }
+}
 
 function buildProp(p) {
   const g = new THREE.Group();
   const c = p.color;
   switch (p.type) {
     case "house": {
-      const body = c || "#ffd23e", roof = p.roof || (/^#(c|d|e|f)[0-9a-f]{3}3/i.test(body) ? "#d8342c" : pick(["#d8342c", "#2268d8", "#2f9e44"])), trim = "#ffffff";
-      bx(g, 7, 0.4, 7, "#9aa3ad");
-      wall(g, 6, 4, 6, body, 0, 0.4, 0);
-      for (let i = 0; i < 4; i++) {
-        const w = 8 - i * 2;
-        bx(g, w, 0.8, 7, roof, 0, 4.4 + i * 0.8, 0);
-        studs(g, w, 7, roof, 0, 5.2 + i * 0.8, 0, i < 3 ? w - 2 : 0, 99);
+      const body = c || "#ffd23e", roof = p.roof || (/^#(c|d|e|f)[0-9a-f]{3}3/i.test(body) ? "#d8342c" : pick(["#d8342c", "#2268d8", "#2f9e44"]));
+      const [W, D, H] = ROOMS.house;
+      room(g, "house", body, "#ffffff", "#d9a566"); furnish(g, "house", roof);
+      for (let i = 0; i < 6; i++) {
+        const w = W + 2 - i * 3;
+        bx(g, w, 1.2, D + 1.4, roof, 0, H + i * 1.2, 0);
+        studs(g, w, D + 1, roof, 0, H + 1.2 + i * 1.2, 0, i < 5 ? w - 3 : 0, 99);
       }
-      bx(g, 1.9, 2.9, 0.3, trim, 0, 0.4, 3);
-      bx(g, 1.4, 2.5, 0.3, roof, 0, 0.4, 3.12);
-      bx(g, 0.2, 0.2, 0.2, "#ffd23e", 0.45, 1.5, 3.3);
-      for (const sx of [-2, 2]) framedWindow(g, sx, 1.9, 3.02, 1, 1.2, trim);
-      wall(g, 1, 2.4, 1, "#b5533c", 2.3, 5.2, -1.5); studs(g, 1, 1, "#b5533c", 2.3, 7.6, -1.5);
+      wall(g, 2, 5, 2, "#b5533c", 4, H + 1.2, -3); studs(g, 2, 2, "#b5533c", 4, H + 6.2, -3);
       break;
     }
     case "shop": {
-      const acc = p.accent || "#e5392f";
-      wall(g, 9, 5, 6.5, c || "#ffb52e");
-      bx(g, 9.6, 0.6, 7, acc, 0, 5, 0); studs(g, 9, 7, acc, 0, 5.6, 0);
-      framedWindow(g, -1.2, 0.95, 3.3, 4.6, 1.9, "#ffffff");
-      bx(g, 1.9, 2.9, 0.3, "#ffffff", 3, 0, 3.25); bx(g, 1.4, 2.6, 0.3, acc, 3, 0, 3.38);
-      for (let i = 0; i < 8; i++) {
-        const s = bx(g, 1.12, 0.3, 1.9, i % 2 ? "#ffffff" : acc, -4.6 + i * 1.15 + 0.55, 3.05, 4.1);
-        s.rotation.x = 0.35;
-      }
-      bx(g, 7.6, 1.7, 0.4, "#ffffff", 0, 6, 2.9); signBoard(g, p.label || "SHOP", 7, 1.35, 0, 6.85, 3.13, "#ffffff", "#c81e17");
+      const acc = p.accent || "#e5392f", [W, D, H] = ROOMS.shop;
+      room(g, "shop", c || "#ffb52e", "#ffffff", "#f3e3c3", true); furnish(g, "shop", acc);
+      bx(g, W + 0.7, 0.8, D + 0.7, acc, 0, H, 0); studs(g, W, D, acc, 0, H + 0.8, 0);
+      for (let i = 0; i < 9; i++) { const s = bx(g, 1.96, 0.3, 2.4, i % 2 ? "#ffffff" : acc, -8 + i * 2, 7.5, D / 2 + 1); s.rotation.x = 0.3; }
+      bx(g, 13, 2.9, 0.6, "#ffffff", 0, H + 0.8, D / 2 - 0.7); signBoard(g, p.label || "SHOP", 12, 2.3, 0, H + 2.25, D / 2 - 0.35, "#ffffff", "#c81e17");
       break;
     }
-    case "tower": case "building": case "school": {
-      const tall = p.type === "tower";
-      const W = p.type === "school" ? 14 : tall ? 7 : 9, H = tall ? 20 : p.type === "school" ? 7 : 8, D = 7;
-      const base = c || (tall ? "#2f7cf6" : p.type === "school" ? "#f0542d" : "#22b3a6");
-      wall(g, W, H, D, base);
-      bx(g, W + 0.5, 0.5, D + 0.5, "#ffffff", 0, H, 0); studs(g, W, D, "#ffffff", 0, H + 0.5, 0);
-      const floors = Math.floor(H / 2.4), cols = Math.max(2, Math.floor(W / 2.4));
-      for (let f = 0; f < floors; f++) for (let k = 0; k < cols; k++) {
-        if (f === 0 && k === Math.floor(cols / 2)) continue;
-        const wx = -W / 2 + (k + 0.5) * (W / cols);
-        framedWindow(g, wx, 0.9 + f * 2.4, D / 2, 1.05, 1.15, "#ffffff");
-        if (tall) { const w2 = bx(g, 0.15, 1.2, 1.1, "#9fd8ff", W / 2 + 0.05, 0.8 + f * 2.4, wx * D / W, mat("#9fd8ff", { roughness: 0.06 })); glowers.push(w2); }
-      }
-      bx(g, 1.8, 2.6, 0.3, "#3d4352", -W / 2 + (Math.floor(cols / 2) + 0.5) * (W / cols), 0, D / 2 + 0.06);
+    case "building": case "school": {
+      const [W, D, H] = ROOMS[p.type], top = p.type === "school" ? 6 : 9, base = c || (p.type === "school" ? "#f0542d" : "#22b3a6");
+      room(g, p.type, base, "#ffffff", "#e6e9ef"); furnish(g, p.type, p.accent || "#2f7cf6");
+      bx(g, W + 0.5, 0.6, D + 0.5, "#ffffff", 0, H, 0);
+      wall(g, W, top, D, base, 0, H + 0.6, 0);
+      const cols = Math.floor(W / 4.2);
+      for (let f = 0; f < Math.floor(top / 4.4); f++) for (let k = 0; k < cols; k++) framedWindow(g, -W / 2 + (k + 0.5) * W / cols, H + 2.1 + f * 4.3, D / 2, 2, 2.1, "#ffffff");
+      const Y = H + 0.6 + top;
+      bx(g, W + 0.5, 0.6, D + 0.5, "#ffffff", 0, Y, 0); studs(g, W, D, "#ffffff", 0, Y + 0.6, 0);
       if (p.type === "school") {
-        wall(g, 2.2, 2.9, 2.2, "#ffd23e", 0, H, 0);
-        const r = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.6, 4), mat("#c2413a")); r.rotation.y = Math.PI / 4; r.position.y = H + 3.7; g.add(r);
+        wall(g, 4, 4, 4, "#ffd23e", 0, Y + 0.6, 0);
+        const r = new THREE.Mesh(new THREE.ConeGeometry(3.5, 2.8, 4), mat("#c2413a")); r.rotation.y = Math.PI / 4; r.position.y = Y + 6; r.castShadow = true; g.add(r);
       }
-      if (p.label) signBoard(g, p.label, W * 0.8, 1.4, 0, Math.min(H - 0.9, 3.15), D / 2 + 0.5);
+      if (p.label || p.type === "school") { bx(g, Math.min(W - 3, 14), 2, 0.5, "#ffffff", 0, H - 0.7, D / 2 + 0.25); signBoard(g, p.label || "SCHOOL", Math.min(W - 4, 13), 1.6, 0, H + 0.3, D / 2 + 0.53, "#ffffff", "#1c4fc0"); }
+      break;
+    }
+    case "tower": {
+      const W = 14, D = 14, H = 27, base = c || "#2f7cf6";
+      wall(g, W, H, D, base); bx(g, W + 0.5, 0.8, D + 0.5, "#ffffff", 0, H, 0); studs(g, W, D, "#ffffff", 0, H + 0.8, 0);
+      for (let f = 0; f < 4; f++) for (let k = 0; k < 3; k++) {
+        const o = -W / 2 + (k + 0.5) * W / 3;
+        framedWindow(g, o, 9 + f * 4.3, D / 2, 2.3, 2.3, "#ffffff");
+        for (const sx of [-1, 1]) glowers.push(bx(g, 0.2, 2.5, 2.5, "#9fd8ff", sx * (W / 2 + 0.03), 9 + f * 4.3, o, mat("#9fd8ff", { roughness: 0.06 })));
+      }
+      bx(g, DOOR_W + 1, DOOR_H + 0.5, 0.4, "#ffffff", 0, 0, D / 2); bx(g, DOOR_W, DOOR_H, 0.4, "#3d4352", 0, 0, D / 2 + 0.12);
+      if (p.label) signBoard(g, p.label, 11, 1.6, 0, 7.8, D / 2 + 0.2, "#ffffff", "#1c4fc0");
       break;
     }
     case "tree": {
@@ -658,9 +701,9 @@ function buildProp(p) {
     default: bx(g, 2, 2, 2, c || "#b07a3e");
   }
   if (p.label && !["shop", "tower", "building", "school", "castle", "sign"].includes(p.type)) {
-    const s = labelSprite(p.label, 0.9, { bg: null, stroke: "#000" }); s.position.y = (PROP_H[p.type] || 4) + 1; g.add(s);
+    const s = labelSprite(p.label, 0.9, { bg: null, stroke: "#000" }); s.position.y = ((PROP_H[p.type] || 4) + 1) / (BASE[p.type] || 1); g.add(s);
   }
-  g.scale.setScalar(clamp(+p.scale || 1, 0.4, 3));
+  g.scale.setScalar(clamp(+p.scale || 1, 0.4, 3) * (BASE[p.type] || 1));
   g.position.set(p.x, 0, p.z);
   g.rotation.y = p.rot || 0;
   return g;
@@ -763,9 +806,9 @@ function skyTexture(top, bot) {
    World build
    ========================================================= */
 let ents = {}, debris = [], blasts = [], smokes = [], sparks = [];
-let townCenter = new V3(), townRadius = 30;
+let townCenter = new V3(), townRadius = 30, castCenter = new V3(), castRadius = 10, tallest = 10;
 
-function disposeTree(o) { o.traverse(n => { if (n.geometry && n.geometry !== HEAD_GEO && n.geometry !== CAP_GEO && n.geometry !== STUD_GEO) n.geometry.dispose(); }); }
+function disposeTree(o) { o.traverse(n => { if (n.geometry && n.geometry !== HEAD_GEO && n.geometry !== CAP_GEO && n.geometry !== STUD_GEO && n.geometry !== PLATE_STUD) n.geometry.dispose(); }); }
 function buildWorld(spec) {
   scene.remove(world); disposeTree(world);
   world = new THREE.Group(); scene.add(world);
@@ -780,18 +823,18 @@ function buildWorld(spec) {
   isNight = env.sky === "night";
   scene.background = skyTexture(sky.top, sky.bot);
   scene.environment = skyEnvironment(env.sky, sky);
-  scene.fog = new THREE.Fog(sky.fog, 90, 210);
+  scene.fog = new THREE.Fog(sky.fog, 120, 290);
   sun.color.set(sky.sun); sun.intensity = sky.sunI; hemi.intensity = sky.hemiI; fill.intensity = isNight ? 0.35 : 0.9;
   hemi.color.set(isNight ? 0x8899ff : 0xdff0ff);
 
   // Studded baseplate: real studs around the town, painted ones out to the horizon
   const gCol = GROUND[env.ground] || GROUND.grass;
-  const tex = studTexture(gCol); tex.repeat.set(400, 400);
-  const ground = new THREE.Mesh(new THREE.BoxGeometry(400, 1, 400), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, envMapIntensity: 0.5, emissive: env.ground === "lava" ? 0x220800 : 0x000000 }));
+  const tex = studTexture(gCol); tex.repeat.set(640, 640);
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(640, 1, 640), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, envMapIntensity: 0.5, emissive: env.ground === "lava" ? 0x220800 : 0x000000 }));
   ground.position.y = -0.5; ground.receiveShadow = true; world.add(ground);
   const plate = mat(gCol, { roughness: 0.38, envMapIntensity: 0.5 });
-  if (env.road) for (const z of [-20, 20]) studs(world, 96, 28, gCol, 0.5, -0.02, z, 0, 0, plate).castShadow = false;
-  else studs(world, 96, 68, gCol, 0.5, -0.02, 0.5, 0, 0, plate).castShadow = false;
+  if (env.road) for (const z of [-25, 25]) studs(world, 120, 28, gCol, 0.5, -0.02, z, 0, 0, plate, PLATE_STUD).castShadow = false;
+  else studs(world, 110, 76, gCol, 0.5, -0.02, 0.5, 0, 0, plate, PLATE_STUD).castShadow = false;
   if (env.ground === "lava") {
     for (let i = 0; i < 14; i++) {
       const pool = new THREE.Mesh(new THREE.BoxGeometry(rand(4, 10), 0.1, rand(4, 10)), new THREE.MeshBasicMaterial({ color: "#ff5a1f" }));
@@ -799,10 +842,10 @@ function buildWorld(spec) {
     }
   }
   if (env.road) {
-    const road = new THREE.Mesh(new THREE.BoxGeometry(400, 0.1, 7), mat("#4a4e58", { roughness: 0.55 }));
+    const road = new THREE.Mesh(new THREE.BoxGeometry(640, 0.1, 14), mat("#4a4e58", { roughness: 0.55 }));
     road.position.y = 0.05; road.receiveShadow = true; world.add(road);
-    for (let x = -196; x < 200; x += 6) { const l = new THREE.Mesh(new THREE.BoxGeometry(3, 0.12, 0.35), mat("#f5d33a")); l.position.set(x, 0.07, 0); world.add(l); }
-    for (const z of [-4.5, 4.5]) { const s = new THREE.Mesh(new THREE.BoxGeometry(400, 0.4, 2), mat("#c9ccd3")); s.position.set(0, 0.2, z); s.receiveShadow = true; world.add(s); }
+    for (let x = -236; x < 240; x += 8) { const l = new THREE.Mesh(new THREE.BoxGeometry(4, 0.12, 0.45), mat("#f5d33a")); l.position.set(x, 0.07, 0); world.add(l); }
+    for (const z of [-9, 9]) { const s = new THREE.Mesh(new THREE.BoxGeometry(640, 0.3, 4), mat("#c9ccd3")); s.position.set(0, 0.1, z); s.receiveShadow = true; world.add(s); }
   }
   if (env.sky !== "night") {
     for (let i = 0; i < 12; i++) {
@@ -810,7 +853,7 @@ function buildWorld(spec) {
       const cc = env.sky === "storm" ? "#7d8492" : "#ffffff";
       const n = 3 + Math.floor(Math.random() * 3);
       for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ color: cc, emissive: cc, emissiveIntensity: 0.3, roughness: 0.5, fog: false })); const mid = 1 - Math.abs(k / (n - 1) - 0.5); m.scale.set(3.4 + mid * 2.4, 2 + mid * 2.6, 3.4); m.position.set(k * 4 - n * 2, mid * 1.4, rand(-1, 1)); cg.add(m); }
-      cg.position.set(rand(-125, 125), rand(34, 56), (i % 2 ? 1 : -1) * rand(75, 130)); // kept off the town so overhead shots stay clear
+      cg.position.set(rand(-125, 125), rand(48, 74), (i % 2 ? 1 : -1) * rand(100, 170)); // kept off the town so overhead shots stay clear
       world.add(cg); clouds.push(cg);
     }
   } else {
@@ -839,11 +882,14 @@ function buildWorld(spec) {
     const root = new THREE.Group();
     root.add(body);
     root.scale.setScalar(0.9);
+    const home = c.in && ents[c.in];
     root.position.set(c.x, 0, c.z);
+    if (home) { const q = loc(home, 5, -1.6); root.position.set(q.x, 0, q.z); }
     const tag = labelSprite(c.name, 0.75, { bg: null, stroke: "rgba(0,0,0,.85)", font: '700 46px Rubik, sans-serif' }); tag.position.y = 6.3; tag.visible = !/^t\d/.test(c.id); root.add(tag);
     world.add(root);
     const e = mkEnt("char", root, c, 5.2 * 0.9, 1.4);
     e.body = body; e.parts = parts; e.tag = tag; e.emo = c.face || "happy";
+    if (home) { e.in = c.in; e.host = true; }
     ents[c.id] = e;
   }
   if (isNight) {
@@ -858,6 +904,7 @@ function buildWorld(spec) {
   const all = Object.values(ents);
   townCenter.set(0, 0, 0);
   if (all.length) { all.forEach(e => townCenter.add(e.obj.position)); townCenter.divideScalar(all.length); townCenter.y = 0; }
+  tallest = Math.max(10, ...all.filter(e => e.kind === "prop").map(e => e.h));
   townRadius = Math.max(18, ...all.map(e => e.obj.position.distanceTo(townCenter) + e.r));
   // characters start facing the middle of the group, roughly
   const chars = all.filter(e => e.kind === "char");
@@ -865,47 +912,125 @@ function buildWorld(spec) {
   for (const e of chars) {
     const d = cc.clone().sub(e.obj.position);
     e.obj.rotation.y = d.lengthSq() > 0.5 ? Math.atan2(d.x, d.z) + rand(-0.4, 0.4) : rand(-0.5, 0.5);
+    if (e.host) e.obj.rotation.y = ents[e.in].obj.rotation.y - Math.PI / 2 + 0.5; // behind the counter, turned to the room
     e.yaw = e.obj.rotation.y;
   }
+  castCenter.copy(cc); castRadius = Math.max(8, ...chars.map(e => e.obj.position.distanceTo(cc)));
   sun.target.position.copy(townCenter); sun.position.copy(townCenter).add(new V3(...sky.sunPos));
-  const ext = clamp(townRadius + 8, 30, 70);
+  const ext = clamp(townRadius + 8, 30, 80);
   Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix();
 }
 function mkEnt(kind, obj, spec, h, r) {
   return { kind, obj, spec, h, r, id: spec.id, act: "idle", t: 0, dest: null, scaleT: kind === "char" ? 0.9 : obj.scale.x, baseScale: kind === "char" ? 0.9 : obj.scale.x,
-    flyH: 0, fallen: false, sitting: false, exploded: false, launch: 0, speed: 0, yaw: obj.rotation.y, faceTarget: null, jy: 0, vy: 0, crouch: 0, phase: 0, idleT: rand(2, 5), headYaw: 0, headYawT: 0, jumpsLeft: 0 };
+    flyH: 0, fallen: false, sitting: false, exploded: false, launch: 0, speed: 0, yaw: obj.rotation.y, faceTarget: null, jy: 0, vy: 0, crouch: 0, phase: 0, idleT: rand(2, 5), headYaw: 0, headYawT: 0, jumpsLeft: 0, in: null, goIn: null, host: false, path: [], queue: [], beat: -1, yawT: null, top: 14 };
 }
 
 /* =========================================================
    Actions and motion
    ========================================================= */
-const ACTIONS = ["idle", "walk", "run", "jump", "bounce", "dance", "wave", "fall", "die", "spin", "sit", "fly", "launch", "explode", "shake", "grow", "shrink", "vanish", "appear", "talk", "cry", "stand", "refuse", "look", "point", "laugh"];
+const ACTIONS = ["idle", "walk", "run", "jump", "bounce", "dance", "wave", "fall", "die", "spin", "sit", "fly", "launch", "explode", "shake", "grow", "shrink", "vanish", "appear", "talk", "cry", "stand", "refuse", "look", "point", "laugh", "enter", "exit", "leave", "flee"];
 function yawTo(e, p) { const d = p.clone().sub(e.obj.position); return Math.atan2(d.x, d.z); }
+/* Getting around: people use doors, go round buildings, and stop a polite distance from each other */
+const TRIPS = ["walk", "run", "enter", "exit", "leave", "flee"];
+const isRoom = p => !!(p && p.kind === "prop" && ROOMS[p.spec.type] && !p.exploded);
+const moving = e => e.act === "walk" || e.act === "run";
+// a point in a building's own space (x across the front, z out of the front door) in world space
+function loc(p, x, z) {
+  const k = p.baseScale, r = p.spec.rot || 0;
+  return new V3(p.obj.position.x + (x * Math.cos(r) + z * Math.sin(r)) * k, 0, p.obj.position.z + (z * Math.cos(r) - x * Math.sin(r)) * k);
+}
+const SPOTS = [[-1.3, -1.6], [4.6, 2.8], [-4.8, 2.8], [-1, 3.6], [1.8, 4], [-5, 4.4]];
+const endOf = e => e.path.length ? e.path[e.path.length - 1].p : e.obj.position;
+const taken = (p, e, d = 3.4) => Object.values(ents).some(o => o !== e && o.kind === "char" && !o.exploded && o.obj.visible && Math.hypot(endOf(o).x - p.x, endOf(o).z - p.z) < d);
+function freeNear(p, across, e) {
+  for (const k of [0, 1, -1, 2, -2, 3, -3]) { const q = p.clone().addScaledVector(across, k * 3.8); if (!taken(q, e)) return q; }
+  return p;
+}
+function detour(a, b, skip, depth = 0) {
+  if (depth > 3) return [b];
+  let hit = null, best = 1e9;
+  const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1;
+  for (const o of Object.values(ents)) {
+    if (o.kind !== "prop" || skip.includes(o) || o.exploded || !o.obj.visible) continue;
+    const c = o.obj.position, R = (FRONT[o.spec.type] ? o.r * 0.74 : o.r * 0.8) + 0.9;
+    if (Math.hypot(b.x - c.x, b.z - c.z) < R || Math.hypot(a.x - c.x, a.z - c.z) < R) continue;
+    const t = clamp(((c.x - a.x) * dx + (c.z - a.z) * dz) / L2, 0, 1);
+    if (Math.hypot(a.x + dx * t - c.x, a.z + dz * t - c.z) < R && t < best) { best = t; hit = { c, R }; }
+  }
+  if (!hit) return [b];
+  const L = Math.sqrt(L2), nx = -dz / L, nz = dx / L;
+  let s = (a.x - hit.c.x) * nx + (a.z - hit.c.z) * nz >= 0 ? 1 : -1;
+  const w = new V3(hit.c.x + nx * s * (hit.R + 1.2), 0, hit.c.z + nz * s * (hit.R + 1.2));
+  return [...detour(a, w, skip, depth + 1), ...detour(w, b, skip, depth + 1)];
+}
+// Plan a route as a list of { p, in }: `in` is the building you're inside once you reach p
+function planTrip(e, act, tgt) {
+  const here = e.obj.position.clone(); here.y = 0;
+  let goal = null, into = null, face = null, yaw = null;
+  const from = e.in && isRoom(ents[e.in]) ? ents[e.in] : null;
+  if ((act === "enter" && isRoom(tgt)) || (act !== "flee" && act !== "leave" && act !== "exit" && tgt && tgt !== e && tgt.kind === "char" && tgt.in && isRoom(ents[tgt.in]))) {
+    into = act === "enter" ? tgt : ents[tgt.in];
+    const q = SPOTS.map(([x, z]) => loc(into, x, z)).find(p => !taken(p, e, 2.4)) || loc(into, -1.3, -1.6);
+    goal = q;
+    face = tgt.kind === "char" ? tgt : Object.values(ents).find(o => o.host && o.in === into.id) || null;
+    if (!face) yaw = into.spec.rot + 0.5;
+  } else if (tgt && tgt !== e && act !== "flee" && act !== "leave" && act !== "exit") {
+    face = tgt;
+    const c = endOf(tgt).clone(); c.y = 0;
+    if (FRONT[tgt.spec.type]) goal = freeNear(loc(tgt, 0, FRONT[tgt.spec.type] + 2.6 / tgt.baseScale), new V3(Math.cos(tgt.spec.rot || 0), 0, -Math.sin(tgt.spec.rot || 0)), e);
+    else {
+      const dir = here.clone().sub(c); dir.y = 0; if (dir.lengthSq() < 0.01) dir.set(1, 0, 0.3); dir.normalize();
+      const gap = tgt.r + (tgt.kind === "char" ? 2.4 : 1.6);
+      for (const a of [0, 0.9, -0.9, 1.8, -1.8, Math.PI]) { const d = dir.clone().applyAxisAngle(new V3(0, 1, 0), a); goal = c.clone().addScaledVector(d, gap); if (!taken(goal, e, 2.8)) break; }
+    }
+  } else if (act === "leave" || act === "flee") {
+    const away = tgt ? here.x - tgt.obj.position.x : here.x;
+    goal = new V3(clamp(here.x + (away >= 0 ? 1 : -1) * (act === "flee" ? 38 : 60), -110, 110), 0, clamp(here.z, -9, 9));
+  } else if (from) { // just step outside
+    goal = freeNear(loc(from, 0, FRONT[from.spec.type] + 4), new V3(Math.cos(from.spec.rot || 0), 0, -Math.sin(from.spec.rot || 0)), e);
+  } else { // a stroll down the street, toward the middle of town
+    goal = new V3(here.x + (here.x > castCenter.x ? -1 : 1) * (act === "run" ? 26 : 15), 0, here.z);
+    goal = freeNear(goal, new V3(0, 0, here.z > 0 ? -1 : 1), e);
+  }
+  const path = []; let at = here; const skip = [];
+  if (from && from !== into) {
+    if (e.host) path.push({ p: loc(from, 3.4, 4), in: from.id });
+    at = loc(from, 0, FRONT[from.spec.type] + 2.4);
+    path.push({ p: loc(from, 0, FRONT[from.spec.type] - 2), in: from.id }, { p: at, in: null }); skip.push(from);
+  }
+  if (into && from !== into) {
+    const door = loc(into, 0, FRONT[into.spec.type] + 2.4);
+    detour(at, door, [...skip, into]).forEach(p => path.push({ p, in: null }));
+    path.push({ p: loc(into, 0, FRONT[into.spec.type] - 2), in: into.id });
+  }
+  if (into) path.push({ p: goal, in: into.id });
+  else detour(at, goal, tgt && tgt.kind === "prop" ? [...skip, tgt] : skip).forEach(p => path.push({ p, in: null }));
+  return { path, face, yaw, into: into ? into.id : null };
+}
 function startAction(e, act, toId) {
   if (!e || e.exploded) return;
   const tgt = toId ? ents[toId] : null;
-  e.t = 0;
+  e.t = 0; e.yawT = null;
   if (act === "stand") { e.fallen = false; e.sitting = false; e.flyH = 0; act = "idle"; }
-  if (["walk", "run", "jump", "bounce", "dance", "wave", "talk", "refuse", "look", "point", "laugh", "spin"].includes(act)) e.sitting = act === "talk" || act === "look" || act === "laugh" ? e.sitting : false;
-  if (act === "walk" || act === "run") {
-    e.fallen = false;
-    if (tgt && tgt !== e) {
-      const tp = tgt.obj.position.clone(); tp.y = 0;
-      let dir = e.obj.position.clone().sub(tp); dir.y = 0;
-      if (tgt.kind === "prop" && tgt.r > 3) dir.set(Math.sin(tgt.obj.rotation.y), 0, Math.cos(tgt.obj.rotation.y));
-      if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
-      dir.normalize();
-      e.dest = tp.addScaledVector(dir, tgt.r + (tgt.kind === "char" ? 1.4 : 1.8));
-      e.arriveFace = tgt;
+  if (!["fall", "die", "cry", "talk", "look", "laugh", "shake"].includes(act)) e.fallen = false;
+  if (!["talk", "look", "laugh", "cry", "sit"].includes(act)) e.sitting = false;
+  if (TRIPS.includes(act)) {
+    if (e.kind === "prop") {
+      const x = tgt ? tgt.obj.position.x : e.obj.position.x + Math.cos(e.obj.rotation.y) * 60;
+      e.dest = new V3(tgt ? x - Math.sign(x - e.obj.position.x) * (tgt.r + e.r) : x, 0, e.obj.position.z);
+      act = act === "run" || act === "flee" ? "run" : "walk";
     } else {
-      const fwd = new V3(Math.sin(e.obj.rotation.y), 0, Math.cos(e.obj.rotation.y));
-      e.dest = e.obj.position.clone().addScaledVector(fwd, act === "run" ? 18 : 10); e.dest.y = 0;
-      e.arriveFace = null;
+      const trip = planTrip(e, act, tgt);
+      e.path = trip.path; e.goIn = trip.into; e.arriveFace = trip.face; e.arriveYaw = trip.yaw; e.faceTarget = null; e.host = false;
+      let len = 0, a = e.obj.position; for (const s of e.path) { len += Math.hypot(s.p.x - a.x, s.p.z - a.z); a = s.p; }
+      const run = act === "run" || act === "flee";
+      e.top = run ? clamp(len / 1.8, 18, 42) : clamp(len / 2.3, 8, 19);
+      e.chase = run && tgt && tgt.kind === "char" && !tgt.in ? tgt : null;
+      act = run ? "run" : "walk";
+      if (!moving(e)) e.speed = 0;
     }
-    e.dest.x = clamp(e.dest.x, -90, 90); e.dest.z = clamp(e.dest.z, -90, 90);
-    e.speed = 0;
-  }
-  if (tgt && ["talk", "look", "point", "wave", "laugh", "refuse"].includes(act)) e.faceTarget = tgt;
+  } else if (e.kind === "char") { e.path = []; e.goIn = e.in; }
+  if (tgt && ["talk", "look", "point", "wave", "laugh", "refuse", "jump", "bounce", "shake", "dance"].includes(act)) e.faceTarget = tgt;
   if (act === "jump") { e.jumpsLeft = 1; e.crouch = 0; e.vy = 0; e.jy = 0; e.jumping = false; }
   if (act === "bounce") { e.jumpsLeft = 3; e.crouch = 0; e.vy = 0; e.jy = 0; e.jumping = false; act = "jump"; }
   if (act === "grow") e.scaleT = e.baseScale * 2.2;
@@ -921,6 +1046,42 @@ function startAction(e, act, toId) {
   if (act === "die") { explode(e, true); return; }
   if (act === "launch") { e.launch = 0.01; setFace(e, "shocked"); }
   e.act = act;
+}
+/* One thing at a time: an actor finishes what they're doing before the next action in the line starts */
+const HOLD = ["dance", "cry", "sit", "fall", "fly"];
+function perform(e, a, beat) {
+  if (!e || e.exploded) return;
+  if (e.act !== "idle" && (e.beat === beat || moving(e)) || e.queue.length) { e.queue.push([a, beat]); return; }
+  begin(e, a, beat);
+}
+function begin(e, a, beat) {
+  e.beat = beat;
+  const tgt = a.to && ents[a.to];
+  // talking happens face to face: walk over first if they're far apart
+  if (a.do === "talk" && e.kind === "char" && tgt && tgt.kind === "char" && !tgt.exploded) {
+    const far = (e.in || null) !== (tgt.goIn || tgt.in || null) || e.obj.position.distanceTo(endOf(tgt)) > 9;
+    if (far && e.host) { if (!moving(tgt)) { tgt.queue = []; begin(tgt, { do: "walk", to: e.id }, beat); } }
+    else if (far) { e.queue.unshift([{ ...a, near: true }, beat]); if (!a.near) { startAction(e, "walk", a.to); return; } e.queue.shift(); }
+  }
+  startAction(e, a.do, a.to);
+  if (ACT_SFX[a.do]) sfx(ACT_SFX[a.do]);
+}
+function finishTrip(e) {
+  const end = e.path[e.path.length - 1];
+  if (end) { e.obj.position.x = end.p.x; e.obj.position.z = end.p.z; e.in = end.in; }
+  e.path = []; e.act = "idle"; e.speed = 0; e.chase = null; e.t = 0;
+  if (e.arriveFace) e.faceTarget = e.arriveFace; else e.yawT = e.arriveYaw;
+}
+// keep bodies out of each other
+function spreadOut(dt) {
+  const cs = Object.values(ents).filter(e => e.kind === "char" && !e.exploded && e.obj.visible && !e.fallen && e.flyH < 1);
+  for (let i = 0; i < cs.length; i++) for (let j = 0; j < i; j++) {
+    const a = cs[i], b = cs[j]; if (a.in !== b.in) continue;
+    const dx = a.obj.position.x - b.obj.position.x, dz = a.obj.position.z - b.obj.position.z, d = Math.hypot(dx, dz) || 0.01;
+    if (d > 2.5) continue;
+    const k = Math.min(0.5, dt * 7) * (2.5 - d) / d; // a mover steps aside to their right, so two people can pass
+    for (const [e, s] of [[a, 1], [b, -1]]) { if (e.in && !moving(e)) continue; e.obj.position.x += s * (dx - dz * 0.6) * k; e.obj.position.z += s * (dz + dx * 0.6) * k; }
+  }
 }
 function setFace(e, emo) {
   if (!e || e.kind !== "char" || e.exploded) return;
@@ -942,8 +1103,9 @@ function explode(e, gentle) {
   const c = e.obj.position.clone();
   if (!gentle && e.kind === "prop") {
     // swap the big wall blocks for loose bricks
-    const big = meshes.filter(m => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return !m.isInstancedMesh && (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z) > 18; });
+    const big = meshes.filter(m => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return !m.isInstancedMesh && ((b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z) > 18 || (b.max.x - b.min.x) * (b.max.z - b.min.z) > 40); });
     big.forEach(m => { m.visible = false; });
+    meshes.forEach(m => { if (m.isInstancedMesh) m.visible = false; }); // the loose bricks bring their own studs
     const cols = big.length ? big.map(m => m.material.color) : [new THREE.Color("#e5392f")];
     for (let i = 0; i < 46; i++) {
       const b = new THREE.Group(); const color = "#" + pick(cols).getHexString();
@@ -990,10 +1152,11 @@ function smoke(pos) {
   smokes.push({ m, t: 0 });
 }
 
-const WALK = 14, RUN = 24, GRAV = 52, JUMP_V = 18;
+const GRAV = 52, JUMP_V = 18;
 function updateEnt(e, dt) {
   if (e.exploded) return;
   e.t += dt;
+  if (e.queue.length && (e.act === "idle" && e.t > 0.15 || HOLD.includes(e.act) && e.t > 1.5)) { const [a, b] = e.queue.shift(); begin(e, a, b); if (e.exploded) return; }
   const s = e.obj.scale.x + (e.scaleT - e.obj.scale.x) * Math.min(1, dt * 5);
   e.obj.scale.setScalar(s);
   if (e.scaleT < 0.01 && s < 0.02) e.obj.visible = false;
@@ -1019,19 +1182,17 @@ function updateEnt(e, dt) {
   switch (e.act) {
     case "walk": case "run": {
       const run = e.act === "run";
-      const d = e.dest.clone().sub(e.obj.position); d.y = 0;
-      const dist = d.length();
-      const want = Math.atan2(d.x, d.z);
-      const off = turnToward(e, want, dt, 10);
-      const top = run ? RUN : WALK;
-      // turn before stepping off, ease in and out
-      const target = off > 0.9 ? 0 : Math.min(top, dist * 3.2);
-      e.speed += (target - e.speed) * Math.min(1, dt * 6);
-      if (dist < 0.15 || (dist < 0.6 && e.speed < 0.6)) {
-        e.act = "idle"; e.speed = 0;
-        if (e.arriveFace) e.faceTarget = e.arriveFace;
-        break;
-      }
+      if (e.chase && !e.chase.exploded && moving(e.chase)) { const q = endOf(e.chase); e.path = [{ p: new V3(q.x - Math.sign(q.x - e.obj.position.x) * 6, 0, e.chase.obj.position.z), in: null }]; e.top = Math.min(e.top, e.chase.top * 0.96); }
+      const step = e.path[0];
+      if (!step) { finishTrip(e); break; }
+      const d = step.p.clone().sub(e.obj.position); d.y = 0;
+      const dist = d.length(), lastLeg = e.path.length === 1, top = e.top;
+      if (!lastLeg && dist < 1.1) { if (step.in && step.in !== e.in && playing) sfx("bell"); e.in = step.in; e.path.shift(); break; }
+      const off = turnToward(e, Math.atan2(d.x, d.z), dt, 11);
+      // turn before stepping off, ease in, and slow down only for the last stop
+      const target = off > 1.1 ? 1.5 : lastLeg ? Math.min(top, dist * 3.6 + 0.8) : top;
+      e.speed += (target - e.speed) * Math.min(1, dt * 7);
+      if (lastLeg && dist < 0.35) { finishTrip(e); break; }
       d.normalize();
       e.obj.position.addScaledVector(d, Math.min(dist, e.speed * dt));
       e.phase += e.speed * dt * (run ? 0.55 : 0.75);
@@ -1090,6 +1251,7 @@ function updateEnt(e, dt) {
       headY = e.headYaw = e.headYaw + (e.headYawT - e.headYaw) * Math.min(1, dt * 4);
     }
   }
+  if (e.yawT != null && !moving(e)) turnToward(e, e.yawT, dt, 6);
   if (e.faceTarget && e.act !== "walk" && e.act !== "run" && e.act !== "dance" && e.act !== "spin" && e.act !== "launch") {
     if (e.faceTarget.exploded) e.faceTarget = null; else turnToward(e, yawTo(e, e.faceTarget.obj.position), dt, 6);
   }
@@ -1105,7 +1267,17 @@ function updateEnt(e, dt) {
   const fallT = e.fallen ? -Math.PI / 2 : torsoLean;
   e.body.rotation.x += (fallT - e.body.rotation.x) * Math.min(1, dt * (e.fallen ? 7 : 10));
   e.body.position.set(jitter ? rand(-jitter, jitter) : 0, y - crouch + (e.sitting ? -1.9 : 0) + (e.fallen ? 0.5 * Math.min(1, -e.body.rotation.x / 1.5) : 0), 0);
-  e.obj.position.y = e.flyH;
+  e.obj.position.y = e.flyH + (e.in ? 0.2 : 0);
+  const rm = e.in && e.act === "launch" && ents[e.in];
+  if (rm && !e.brokeRoof && e.flyH > rm.h - 6) { // straight through the roof
+    e.brokeRoof = true; cam.shake = 0.5; sfx("boom");
+    const col = rm.obj.children.find(m => m.isMesh && m.position.y > 7)?.material.color || new THREE.Color("#e5392f");
+    for (let i = 0; i < 22; i++) {
+      const b = new THREE.Group(), c = "#" + col.getHexString(); bx(b, 2, 0.9, 1, c); studs(b, 2, 1, c, 0, 0.9, 0);
+      b.position.copy(e.obj.position).add(new V3(rand(-2, 2), 3, rand(-2, 2))); world.add(b);
+      debris.push({ m: b, v: new V3(rand(-11, 11), rand(10, 24), rand(-11, 11)), av: new V3(rand(-7, 7), rand(-7, 7), rand(-7, 7)), rest: 0 });
+    }
+  }
 }
 
 /* =========================================================
@@ -1154,12 +1326,13 @@ function focusPoint() {
   const e = cam.focus && ents[cam.focus];
   if (e && !e.exploded && e.obj.visible) return { p: e.obj.position.clone(), h: e.h * (e.obj.scale.x / e.baseScale), e };
   if (e && e.exploded) return { p: e.obj.position.clone(), h: 4, e: null };
-  return { p: townCenter.clone(), h: 4, e: null };
+  return { p: castCenter.clone(), h: 4, e: null };
 }
 // Is there a building between the camera and what it's looking at?
 function blocked(pos, look, skip) {
+  const home = skip && skip.in;
   for (const e of Object.values(ents)) {
-    if (e === skip || e.exploded || !e.obj.visible || e.flyH > 1) continue;
+    if (e === skip || e.id === home || e.exploded || !e.obj.visible || e.flyH > 1) continue;
     const person = e.kind === "char", thin = person || ["lamp", "sign", "fence", "bench", "rock", "fountain", "pool", "campfire"].includes(e.spec.type);
     const r = person ? 1.3 : thin ? 0.8 : e.r * (e.spec.type === "castle" ? 1.12 : 0.85) + 0.8, c = e.obj.position, h = e.h + 1.2;
     for (let i = 0; i <= 14; i++) {
@@ -1172,13 +1345,14 @@ function blocked(pos, look, skip) {
 }
 // Angles and distances to try, best first: stay in front of the face, move closer before going round the back
 const SWING = [];
-for (const [turns, reach] of [[[0, 0.35, -0.35, -0.8, 0.6, -1.1], [1, 0.78, 0.6]], [[0.9, 1.35, -1.5, 1.9, -1.9, 2.5, -2.5, Math.PI], [1, 0.7]]]) for (const k of reach) for (const a of turns) SWING.push([a, k]);
+for (const [turns, reach] of [[[0, 0.35, -0.35, -0.8, 0.6, -1.1], [1, 0.82]], [[0.9, 1.35, -1.5, 1.9, -1.9, 2.5, -2.5, Math.PI], [1, 0.7]]]) for (const k of reach) for (const a of turns) SWING.push([a, k]);
 function desiredCam() {
   const d = rawCam();
   if (cam.custom || cam.manual || cam.shot === "showcase" || cam.shot === "aerial") return d;
   const gone = cam.focus && ents[cam.focus]?.exploded;
   if (gone && !cam.cut) return { pos: cam.pos.clone(), look: cam.look.clone() }; // hold the frame once the subject has flown off or blown up
   const f = focusPoint();
+  if (f.e && f.e.in) return d;
   const at = (sw, k) => {
     const o = d.pos.clone().sub(f.p), c = Math.cos(sw), n = Math.sin(sw);
     return new V3(f.p.x + (o.x * c + o.z * n) * k, f.p.y + o.y * (0.35 + 0.65 * k), f.p.z + (o.z * c - o.x * n) * k);
@@ -1191,6 +1365,7 @@ function desiredCam() {
   while (k > 0.35 && blocked(pos, d.look, f.e)) { k -= 0.1; pos = at(a, k); }
   return { pos, look: d.look };
 }
+const e_r = e => e ? e.r : 4;
 function rawCam() {
   const { p, h, e } = focusPoint();
   const T = cam.beatT;
@@ -1203,46 +1378,58 @@ function rawCam() {
     return { pos, look };
   }
   const charA = e && e.kind === "char" ? e.obj.rotation.y : null, front = e && e.kind === "prop" ? e.obj.rotation.y + cam.a * 0.5 : cam.a;
+  const inRoom = e && e.kind === "char" && e.in && ents[e.in];
+  if (inRoom) { // film through the open front, a little toward the side they're facing
+    const ry = inRoom.spec.rot || 0, up = e.act === "launch", turn = clamp(Math.sin(e.obj.rotation.y - ry), -1, 1);
+    // two people talking: frame both of them across the counter
+    const mate = !up && cam.shot !== "wide" && Object.values(ents).filter(o => o !== e && o.kind === "char" && o.in === e.in && !o.exploded).sort((x, y) => x.obj.position.distanceTo(p) - y.obj.position.distanceTo(p))[0];
+    const a = ry + turn * (mate ? 0.2 : 0.38) + (cam.shot === "orbit" ? Math.sin(T * 0.5) * 0.18 : 0);
+    const dist = up ? 27 : ({ close: 15, low: 15, orbit: 18 }[cam.shot] || 23) * (1 - Math.min(0.12, T * 0.02));
+    const q = up ? inRoom.obj.position : mate ? p.clone().lerp(mate.obj.position, 0.45) : p;
+    pos.set(q.x + Math.sin(a) * dist, up ? 5 : cam.shot === "low" ? 2 : cam.shot === "close" ? 5 : 6, q.z + Math.cos(a) * dist);
+    look.set(q.x, up ? clamp(p.y + 3, 7, 46) : 3.4, q.z);
+    return { pos, look };
+  }
   switch (cam.shot) {
     case "close": {
       const a = charA != null ? charA + 0.4 : front;
-      const dist = (charA != null ? 14 : 11 + h) * (1 - Math.min(0.15, T * 0.025));
+      const dist = (charA != null ? 14 : 10 + e_r(e) + h * 0.7) * (1 - Math.min(0.15, T * 0.025));
       pos.set(Math.sin(a) * dist, h * 0.8 + 1.8, Math.cos(a) * dist).add(p);
       look.copy(p).add(new V3(0, h * 0.7, 0));
       break;
     }
     case "low": {
       const a = charA != null ? charA + 0.5 : front;
-      const dist = 7 + h * 0.8;
+      const dist = charA != null ? 11 : 9 + e_r(e) + h * 0.5;
       // stays on the ground and tilts up, so a launch flies out of frame instead of dragging the camera along
       pos.set(Math.sin(a) * dist + p.x, 0.8, Math.cos(a) * dist + p.z);
       look.copy(p).add(new V3(0, h * 0.85, 0)); look.y = Math.min(look.y, 40);
       break;
     }
     case "aerial": {
-      const R = e ? 26 : townRadius * 0.9;
+      const R = e ? 30 : clamp(castRadius * 1.1 + 8, 32, 44);
       const a = cam.a + T * 0.06;
-      pos.set(Math.sin(a) * R * 0.45, R * 1.25 + 8 - T * 0.8, Math.cos(a) * R * 0.45).add(p);
+      pos.set(Math.sin(a) * R * 0.95, R * 0.95 + 6 - T * 0.8, Math.cos(a) * R * 0.95).add(p);
       look.copy(p).add(new V3(0, h * 0.4, 0));
       break;
     }
     case "orbit": {
       const a = cam.a + T * 0.4;
-      const R = 13 + h * 0.8;
+      const R = charA != null ? 17 : 12 + e_r(e) + h * 0.7;
       pos.set(Math.sin(a) * R, h * 0.6 + 5, Math.cos(a) * R).add(p);
       look.copy(p).add(new V3(0, h * 0.55, 0));
       break;
     }
     case "showcase": {
       const a = cam.a + performance.now() / 1000 * 0.07;
-      const R = townRadius * 1.15 + 14;
-      pos.set(Math.sin(a) * R, R * 0.62, Math.cos(a) * R).add(townCenter);
-      look.copy(townCenter).add(new V3(0, 2, 0));
+      const R = Math.min(townRadius, 60) * 0.95 + 14;
+      pos.set(Math.sin(a) * R, Math.max(R * 0.62, tallest + 12), Math.cos(a) * R).add(castCenter);
+      look.copy(castCenter).add(new V3(0, 2, 0));
       break;
     }
     default: {
       const a = cam.a + T * 0.035;
-      const R = (e ? 22 + h * 0.6 : townRadius * 0.95) * (1 - Math.min(0.12, T * 0.02));
+      const R = (e ? (e.kind === "char" ? 24 : 16 + e.r * 1.3 + h * 0.6) : clamp(castRadius * 1.2 + 12, 28, 46)) * (1 - Math.min(0.12, T * 0.02));
       pos.set(Math.sin(a) * R, R * 0.5 + 2, Math.cos(a) * R).add(p);
       look.copy(p).add(new V3(0, h * 0.45, 0));
     }
@@ -1279,7 +1466,7 @@ canvas.addEventListener("pointermove", ev => {
 });
 canvas.addEventListener("pointerup", () => { drag = null; });
 canvas.addEventListener("pointercancel", () => { drag = null; });
-canvas.addEventListener("wheel", ev => { if (playing) return; ev.preventDefault(); ensureManual(); cam.manual.dist = clamp(cam.manual.dist * (1 + Math.sign(ev.deltaY) * 0.1), 10, 160); }, { passive: false });
+canvas.addEventListener("wheel", ev => { if (playing) return; ev.preventDefault(); ensureManual(); cam.manual.dist = clamp(cam.manual.dist * (1 + Math.sign(ev.deltaY) * 0.1), 10, 200); }, { passive: false });
 
 /* =========================================================
    Main loop
@@ -1289,6 +1476,9 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   cam.beatT += dt;
   for (const e of Object.values(ents)) updateEnt(e, dt);
+  spreadOut(dt);
+  const star = cam.focus && ents[cam.focus], open = star && star.kind === "char" && !cam.manual ? star.goIn || star.in : null;
+  for (const e of Object.values(ents)) { const fr = e.kind === "prop" && !e.exploded && e.obj.userData.front; if (fr) { const k = e.id === open ? 0.012 : 1; fr.scale.y += (k - fr.scale.y) * Math.min(1, dt * 7); fr.visible = fr.scale.y > 0.03; } }
   for (const d of debris) {
     if (d.rest > 1.5) continue;
     d.v.y -= 32 * dt;
@@ -1345,7 +1535,7 @@ const PANTS = ["#3fae3f", "#22314f", "#5a3e2b", "#2b2b2b", "#1e6fd9", "#7a7a7a"]
 const SKINS = ["#f5cd30", "#f3c9a0", "#d9a273", "#a8714a", "#6b4529", "#f5cd30"];
 
 function normalize(raw) {
-  const out = { title: "", environment: {}, props: [], characters: [], beats: [] };
+  const out = { v: 2, title: "", environment: {}, props: [], characters: [], beats: [] };
   raw = raw && typeof raw === "object" ? raw : {};
   out.title = String(raw.title || "In This Town").slice(0, 60);
   const env = raw.environment || {};
@@ -1353,36 +1543,44 @@ function normalize(raw) {
   const used = new Set();
   const uid = (id, pre, i) => { let s = String(id || pre + i).replace(/[^\w-]/g, "").slice(0, 24) || pre + i; while (used.has(s)) s += "x"; used.add(s); return s; };
   const col = (c, d) => (typeof c === "string" && HEX.test(c) ? c : d);
-  const num = (v, d) => (Number.isFinite(+v) ? clamp(+v, -55, 55) : d);
+  const num = (v, d, m = 100) => (Number.isFinite(+v) ? clamp(+v, -m, m) : d);
 
   (Array.isArray(raw.props) ? raw.props : []).slice(0, 45).forEach((p, i) => {
     if (!p) return;
     let type = String(p.type || "").toLowerCase();
     if (!PROP_TYPES.includes(type)) type = /store|bakery|cafe|restaurant|market/.test(type) ? "shop" : /tree|bush/.test(type) ? "tree" : "building";
-    out.props.push({ id: uid(p.id, "p", i), type, x: num(p.x, rand(-30, 30)), z: num(p.z, rand(-30, 30)), color: col(p.color, null), label: p.label ? String(p.label).slice(0, 22) : "", scale: clamp(+p.scale || 1, 0.5, 2.5), rot: Number.isFinite(+p.rot) ? +p.rot : 0 });
+    out.props.push({ id: uid(p.id, "p", i), type, x: num(p.x, rand(-30, 30)), z: num(p.z, rand(-30, 30), 75), color: col(p.color, null), label: p.label ? String(p.label).slice(0, 22) : "", scale: ROOMS[type] ? clamp(+p.scale || 1, 1, 1.5) : clamp(+p.scale || 1, 0.5, 2), rot: Number.isFinite(+p.rot) ? +p.rot : 0 });
   });
   (Array.isArray(raw.characters) ? raw.characters : []).slice(0, 10).forEach((c, i) => {
     if (!c) return;
     out.characters.push({ id: uid(c.id, "c", i), name: String(c.name || "Player").slice(0, 18), skin: col(c.skin, pick(SKINS)), shirt: col(c.shirt, pick(SHIRTS)), pants: col(c.pants, pick(PANTS)),
-      hat: HATS.includes(c.hat) ? c.hat : "none", hatColor: col(c.hatColor, null), face: FACES.includes(c.face) ? c.face : "happy", x: num(c.x, rand(-12, 12)), z: num(c.z, rand(-12, 12)) });
+      hat: HATS.includes(c.hat) ? c.hat : "none", hatColor: col(c.hatColor, null), face: FACES.includes(c.face) ? c.face : "happy", x: num(c.x, rand(-12, 12)), z: num(c.z, rand(-12, 12)), in: out.props.some(p => p.id === c.in && ROOMS[p.type]) ? c.in : null });
   });
   if (!out.characters.length) out.characters.push({ id: uid("c1", "c", 0), name: "Bob", skin: "#f5cd30", shirt: "#1e6fd9", pants: "#3fae3f", hat: "none", face: "happy", x: 0, z: 8 });
 
-  for (const p of out.props) if (out.environment.road && Math.abs(p.z) < 5 + (PROP_R[p.type] || 2) && p.type !== "car") p.z = (p.z >= 0 ? 1 : -1) * (5.5 + (PROP_R[p.type] || 2));
-  for (let iter = 0; iter < 6; iter++) for (let i = 0; i < out.props.length; i++) for (let j = 0; j < i; j++) {
-    const a = out.props[i], b = out.props[j];
-    const ra = (PROP_R[a.type] || 2) * a.scale, rb = (PROP_R[b.type] || 2) * b.scale;
-    const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 0.01;
-    if (d < ra + rb) { const push = ra + rb - d; a.x = clamp(a.x + dx / d * push, -70, 70); if (!out.environment.road || a.type === "car") a.z = clamp(a.z + dz / d * push, -70, 70); }
+  // street: road to |z| 7, sidewalk to 11, then building fronts
+  const road = out.environment.road, sizeR = p => (PROP_R[p.type] || 2) * p.scale;
+  const curb = p => p.type === "car" ? 0 : ["lamp", "bench", "sign", "crate"].includes(p.type) ? 11.6 : 12.2 + (FRONT[p.type] || PROP_R[p.type] || 2) * p.scale;
+  for (const p of out.props) if (road) { if (p.type === "car") { if (Math.abs(p.z) < 7) p.z = p.z >= 0 ? 3.6 : -3.6; } else if (Math.abs(p.z) < curb(p)) p.z = (p.z >= 0 ? 1 : -1) * curb(p); }
+  for (let iter = 0; iter < 30; iter++) for (let i = 0; i < out.props.length; i++) for (let j = 0; j < i; j++) {
+    const a = out.props[i], b = out.props[j], need = sizeR(a) + sizeR(b);
+    let dx = a.x - b.x; const dz = a.z - b.z, d = Math.hypot(dx, dz) || 0.01;
+    if (d >= need) continue;
+    if (road) { // slide apart along the street so fronts stay lined up
+      const gap = Math.sqrt(Math.max(0, need * need - dz * dz)) - Math.abs(dx), dir = dx >= 0 ? 1 : -1;
+      a.x = clamp(a.x + dir * gap * 0.55, -130, 130); b.x = clamp(b.x - dir * gap * 0.55, -130, 130);
+    } else { const k = (need - d) / d * 0.55; a.x += dx * k; a.z += dz * k; b.x -= dx * k; b.z -= dz * k; }
   }
-  // characters shouldn't start inside buildings or each other
-  for (const c of out.characters) {
-    for (let iter = 0; iter < 8; iter++) {
-      let moved = false;
-      for (const p of out.props) { const r = (PROP_R[p.type] || 2) * p.scale + 1.6; const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz) || 0.01; if (d < r) { c.x += dx / d * (r - d); c.z += dz / d * (r - d); moved = true; } }
-      for (const o of out.characters) if (o !== c) { const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz) || 0.01; if (d < 3) { c.x += dx / d * (3 - d) * 0.5; c.z += dz / d * (3 - d) * 0.5; moved = true; } }
-      if (!moved) break;
+  // people start well apart, out in the open (or behind the counter of the place they work)
+  const free = out.characters.filter(c => !c.in);
+  for (let iter = 0; iter < 30; iter++) {
+    let moved = false;
+    for (const c of free) {
+      for (const p of out.props) { const r = sizeR(p) * (FRONT[p.type] ? 0.8 : 1) + 1.8, dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz) || 0.01; if (d < r) { c.x += dx / d * (r - d); c.z += dz / d * (r - d); moved = true; } }
+      for (const o of free) if (o !== c) { const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz); if (d < 6.5) { const k = (6.5 - d) * 0.5, a = d < 0.1 ? iter : Math.atan2(dz, dx); c.x += Math.cos(a) * k; c.z += Math.sin(a) * k * (road ? 0.5 : 1); o.x -= Math.cos(a) * k; moved = true; } }
+      if (road) c.z = clamp(c.z, -10.5, 10.5);
     }
+    if (!moved) break;
   }
   for (const p of out.props) if (!p.rot && ["house", "shop", "tower", "building", "school", "castle", "sign", "bench", "tent", "statue"].includes(p.type)) p.rot = out.environment.road ? (p.z > 0 ? Math.PI : 0) : Math.atan2(-p.x, -p.z);
 
@@ -1390,9 +1588,9 @@ function normalize(raw) {
   const charIds = new Set(out.characters.map(c => c.id));
   (Array.isArray(raw.beats) ? raw.beats : []).slice(0, 16).forEach(b => {
     if (!b || !String(b.line || "").trim()) return;
-    const acts = (Array.isArray(b.actions) ? b.actions : []).filter(a => a && (ids.has(a.who) || a.who === "all")).slice(0, 10).map(a => ({ who: a.who, do: a.do === "bounce" ? "bounce" : ACTIONS.includes(a.do) ? a.do : "talk", to: ids.has(a.to) ? a.to : null }));
+    const acts = (Array.isArray(b.actions) ? b.actions : []).filter(a => a && (ids.has(a.who) || a.who === "all")).slice(0, 16).map(a => ({ who: a.who, do: ACTIONS.includes(a.do) ? a.do : "look", to: ids.has(a.to) ? a.to : null, delay: clamp(+a.delay || 0, 0, 3000) }));
     const expanded = [];
-    for (const a of acts) if (a.who === "all") out.characters.forEach(c => expanded.push({ ...a, who: c.id })); else expanded.push(a);
+    for (const a of acts) if (a.who === "all") out.characters.forEach(c => { if (c.id !== a.to) expanded.push({ ...a, who: c.id }); }); else expanded.push(a);
     const faces = {};
     if (b.faces && typeof b.faces === "object") for (const [k, v] of Object.entries(b.faces)) if (FACES.includes(v)) { if (k === "all") out.characters.forEach(c => faces[c.id] = v); else if (ids.has(k)) faces[k] = v; }
     const chat = (Array.isArray(b.chat) ? b.chat : []).filter(c => c && charIds.has(c.who) && String(c.text || "").trim()).slice(0, 4).map(c => ({ who: c.who, text: String(c.text).trim().slice(0, 80) }));
@@ -1420,34 +1618,39 @@ function splitSentences(t) {
   }
   if (cur.trim()) out.push(cur.trim());
   // glue a trailing quote fragment back on
-  return out.filter(s => s.length > 1).reduce((a, s) => { if (/^["”']/.test(s) && a.length) a[a.length - 1] += s; else a.push(s); return a; }, []);
+  return out.filter(s => s.length > 1).reduce((a, s) => { if (/^["”'’\s]+$/.test(s) && a.length) a[a.length - 1] += s; else a.push(s); return a; }, []);
 }
 const STOP = new Set("In This One The A An And But So Then When After Before Everyone Nobody Somebody Every He She They It His Her Their Its We I You If Because Suddenly Until Day Yes No Now That Who What Why How Also Even Only Just Once There Here Today Tomorrow Jump Or Bread Hello Hi Please Never".split(" "));
+// [pattern, action]. Order in the sentence decides the order on screen.
 const VERBS = [
-  [/explod|blew up|blow up|kaboom|\bboom\b/, "explode"],
-  [/never came back|flew away|into space|launch|blast(ed)? off|so high/, "launch"],
-  [/\bdied\b|\bdies\b|\bdie\b|\bdead\b|\boof\b|broke apart|fell apart/, "die"],
-  [/keeps? jumping|jumped all day|bounc/, "bounce"],
-  [/jump/, "jump"],
-  [/\bran\b|\bruns?\b|sprint|chase|rush/, "run"],
-  [/walk|\bwent\b|go to|goes to|came to|visit|enter|headed/, "walk"],
-  [/danc/, "dance"],
-  [/\bfell\b|\bfalls?\b|faint|trip/, "fall"],
-  [/\bflew\b|\bfly\b|\bflies\b|float/, "fly"],
-  [/wave|say hello|said hello|greet/, "wave"],
-  [/laugh/, "laugh"],
-  [/point/, "point"],
-  [/spin|twirl/, "spin"],
-  [/\bsat\b|\bsits?\b/, "sit"],
-  [/\bcr(y|ied|ies)\b|tears/, "cry"],
-  [/disappear|vanish/, "vanish"],
-  [/appear|arriv|showed up/, "appear"],
-  [/\bgrew\b|giant|huge/, "grow"],
-  [/shrink|shrank|tiny/, "shrink"],
-  [/shak|scared|earthquake/, "shake"],
-  [/\bsaw\b|noticed|looked at|stared/, "look"],
+  [/explod\w*|blew up|blows? up|kaboom|\bboom\b/g, "explode"],
+  [/never c[ao]me back( down)?|flew away|into (outer )?space|launch\w*|blast(ed|s)? off|so high/g, "launch"],
+  [/\bdie[sd]?\b|\bdead\b|\boof\b|broke apart|fell apart/g, "die"],
+  [/keeps? jumping|kept jumping|jump(s|ed|ing)? all day|bounc\w+/g, "bounce"],
+  [/\bjump\w*/g, "jump"],
+  [/ran away|runs? away|ran off|escaped?|\bfle[ed]+\b|ran from|runs? from/g, "flee"],
+  [/moved away|walked (away|off)|left town|\bleaves\b|\bleft\b(?! (side|hand|arm|foot))|walked out|went outside|came out|stepped out/g, "leave"],
+  [/\bran\b|\bruns?\b|sprint\w*|\bchas\w+|\brush\w*/g, "run"],
+  [/\bwalk(s|ed|ing)?\b|\bwent\b(?! (crazy|quiet|silent|wild|viral))|\bgo(es)? (to|in|home)\b|\bcame (to|in|over)\b|\bvisit\w*|\benter(s|ed)?\b|\bheaded\b|\bfollow(s|ed)?\b|\barrived (at|in)\b|\bhugg?(s|ed)?\b|\bsneaks?\b|\bsnuck\b|\bmoved (to|in|into)\b/g, "walk"],
+  [/\bpunch\w*|\bpush(ed|es)?\b|\bslap\w*|\bhits?\b|\bkick\w*|knocked (out|over|down)|\btackle\w*/g, "hit"],
+  [/\bdanc\w+/g, "dance"],
+  [/\bfell\b|\bfalls?\b|\bfaint\w*|\btripp\w+/g, "fall"],
+  [/\bflew\b|\bfly\b|\bflies\b|\bflying\b|\bfloat\w*/g, "fly"],
+  [/\bwave[sd]?\b|says? (hello|hi|goodbye)|said (hello|hi|goodbye)|\bgreet\w*/g, "wave"],
+  [/\blaugh\w*/g, "laugh"],
+  [/\bpoint(s|ed|ing)? (at|to)\b/g, "point"],
+  [/\bspin\w*|\bspun\b|\btwirl\w*/g, "spin"],
+  [/\bsat\b|\bsits?\b|\bsle(ep|pt)\w*/g, "sit"],
+  [/\bcr(y|ied|ies|ying)\b|\btears\b/g, "cry"],
+  [/disappear\w*|vanish\w*/g, "vanish"],
+  [/\bappear\w*|showed up|\barrived\b(?! (at|in))/g, "appear"],
+  [/\bgrew\b|turned (giant|huge)|became (giant|huge)/g, "grow"],
+  [/shrink\w*|shrank|became tiny/g, "shrink"],
+  [/\bshak\w+|\bshook\b|\bscared\b|\bafraid\b|\bterrified\b|\bpanick\w+/g, "shake"],
+  [/\bsaw\b|\bnoticed\b|\blook(s|ed)? at\b|\bstar(ed|es) at\b|\bwatch(ed|es)?\b/g, "look"],
 ];
-const NEG = /\b(never|not|no one|nobody|didn't|doesn't|don't|won't|wouldn't|can't|cannot|refused?|refuses|stopped|without)\b/;
+const PROP_ACTS = ["explode", "launch", "shake", "fall", "grow", "shrink", "vanish", "appear", "fly", "spin", "run", "walk", "flee", "leave"];
+const NEG = /\b(never|hated?|hates|not|no one|nobody|didn't|doesn't|don't|won't|wouldn't|can't|cannot|refused?|refuses|stopped|without)\b/;
 function splitDialog(line) {
   const chat = [];
   let narr = line.replace(/["“]([^"”]+)["”]/g, (_, t) => { chat.push(t.trim()); return " "; });
@@ -1475,75 +1678,139 @@ function quickStage(script, envText, notes) {
   for (const r of roles) if (new RegExp("\\b" + r + "\\b", "i").test(scriptNoQuotes) && names.length < 6 && !names.includes(r[0].toUpperCase() + r.slice(1))) names.push(r[0].toUpperCase() + r.slice(1));
   if (!names.length) names.push("Bob");
   const hats = { King: "crown", Queen: "crown", Baker: "chef", Chef: "chef", Police: "helmet", Cop: "helmet", Mayor: "tophat" };
-  const characters = names.map((n, i) => ({ id: "c" + (i + 1), name: n, shirt: SHIRTS[i % SHIRTS.length], pants: PANTS[i % PANTS.length], skin: i === 0 ? "#f5cd30" : pick(SKINS), hat: hats[n] || (i === 0 ? "none" : pick(["cap", "hair", "none"])), x: -8 + i * 5, z: -0.5 + (i % 2) * 2.5 }));
-  const crowd = /everyone|everybody|people|whole town|nobody|all the/i.test(script);
-  if (crowd) ["Guest", "Noob", "Player"].forEach((n, i) => characters.push({ id: "t" + i, name: n + Math.floor(rand(100, 999)), shirt: pick(SHIRTS), pants: pick(PANTS), skin: pick(SKINS), hat: pick(["none", "cap", "hair"]), x: -5 + i * 6 + rand(-1, 1), z: -3.2 + rand(-0.6, 0.6) }));
+  // spread over both sidewalks and the road, never in a clump
+  const MARKS = [[-5, 3], [7, -3.5], [-15, -8.8], [16, 8.8], [-24, 8.6], [26, -8.8], [1, 9.2], [-34, -8.6], [36, 8.6]];
+  const characters = names.map((n, i) => ({ id: "c" + (i + 1), name: n, shirt: SHIRTS[i % SHIRTS.length], pants: PANTS[i % PANTS.length], skin: i === 0 ? "#f5cd30" : pick(SKINS), hat: hats[n] || (i === 0 ? "none" : pick(["cap", "hair", "none"])), x: MARKS[i][0], z: MARKS[i][1] }));
+  const crowd = /everyone|everybody|people|whole town|nobody|no one|all the/i.test(script);
+  if (crowd) ["Guest", "Noob", "Player"].forEach((n, i) => { const m = MARKS[(names.length + i) % MARKS.length]; characters.push({ id: "t" + i, name: n + Math.floor(rand(100, 999)), shirt: pick(SHIRTS), pants: pick(PANTS), skin: pick(SKINS), hat: pick(["none", "cap", "hair"]), x: m[0], z: m[1] }); });
 
   const props = []; let pid = 0;
   const add = (type, x, z, extra = {}) => { const p = { id: "p" + (++pid), type, x, z, ...extra }; props.push(p); return p; };
+  // [mentioned anywhere, type, sign, words that mean the place itself, who works there]
   const kw = [
-    [/bakery|bread|cake|baker/, "shop", "BAKERY"], [/\bshop\b|\bstore\b|market/, "shop", "SHOP"], [/pizza/, "shop", "PIZZA"], [/school|class/, "school", "SCHOOL"],
-    [/hospital/, "building", "HOSPITAL"], [/police/, "building", "POLICE"], [/\bbank\b/, "building", "BANK"], [/castle|king|queen/, "castle", ""], [/fountain/, "fountain", ""],
-    [/volcano/, "volcano", ""], [/campfire|\bcamp\b/, "campfire", ""], [/\btent\b/, "tent", ""], [/portal/, "portal", ""], [/rocket|\bspace\b/, "rocket", ""], [/\bpool\b|swim/, "pool", ""],
-    [/statue/, "statue", ""], [/\bwell\b/, "well", ""], [/snowman/, "snowman", ""], [/tower|skyscraper/, "tower", ""], [/\bcar\b|drive|traffic/, "car", ""],
+    [/bakery|bread|cake|baker/, "shop", "BAKERY", /\bbakery\b/g, "Baker"], [/pizza/, "shop", "PIZZA", /\bpizza (place|shop|store)|\bpizzeria\b/g, "Chef"], [/\bshop\b|\bstore\b|market|shopkeeper/, "shop", "SHOP", /\b(shop|store|market)\b/g, "Shopkeeper"],
+    [/school|class|teacher/, "school", "SCHOOL", /\b(school|class(room)?)\b/g, "Teacher"], [/hospital|doctor/, "building", "HOSPITAL", /\bhospital\b/g, "Doctor"], [/police|\bcops?\b|\bjail\b/, "building", "POLICE", /\bpolice station\b|\bjail\b/g, "Cop"], [/\bbank\b/, "building", "BANK", /\bbank\b/g, "Boss"],
+    [/castle|\bking\b|\bqueen\b/, "castle", "", /\bcastle\b/g], [/fountain/, "fountain", "", /\bfountain\b/g], [/volcano/, "volcano", "", /\bvolcano\b/g], [/campfire|\bcamp\b/, "campfire", "", /\bcampfire\b/g], [/\btent\b/, "tent", "", /\btent\b/g],
+    [/portal/, "portal", "", /\bportal\b/g], [/rocket|\bspace\b/, "rocket", "", /\brocket\b/g], [/\bpool\b|swim/, "pool", "", /\bpool\b/g], [/statue/, "statue", "", /\bstatue\b/g], [/\bwell\b(?= )/, "well", "", /\b(the|a) well\b/g], [/snowman/, "snowman", "", /\bsnowman\b/g],
+    [/tower|skyscraper/, "tower", "", /\b(tower|skyscraper)\b/g], [/\bcars?\b|\bdr[io]ve|traffic/, "car", "", /\bcar\b/g],
   ];
+  // two rows of lots facing the street, filled outward from the middle
+  const edge = { "1": [-6, -6], "-1": [5, 5] };
+  const lot = (type, side, extra) => {
+    const r = PROP_R[type] || 3, E = edge[side], fresh = E[0] === E[1], right = fresh || Math.abs(E[1]) <= Math.abs(E[0]), gap = 2.2;
+    const x = fresh ? E[0] : right ? E[1] + gap + r : E[0] - gap - r;
+    if (fresh) { E[0] = x - r; E[1] = x + r; } else if (right) E[1] = x + r; else E[0] = x - r;
+    return add(type, x, side * (12.4 + (FRONT[type] || r)), extra);
+  };
   const keyProps = []; let slot = 0;
-  for (const [re, type, label] of kw) if (re.test(all)) {
-    const side = slot % 2 ? -1 : 1, x = -12 + Math.floor(slot / 2) * 18;
-    keyProps.push({ re, p: type === "car" ? add("car", x + 4, 1.8) : add(type, x, side * (6 + (PROP_R[type] || 3)), { label }) });
-    slot++;
+  for (const [re, type, label, place, staff] of kw) if (re.test(all) && (label !== "POLICE" || !/police officer/.test(all) || slot < 4)) {
+    const p = type === "car" ? add("car", 20 + slot * 3, slot % 2 ? 3.6 : -3.6) : lot(type, slot % 2 ? -1 : 1, { label });
+    keyProps.push({ place, p });
+    const worker = characters.find(c => !c.in && (c.name === staff || (staff === "Cop" && c.name === "Police") || (staff === "Chef" && type === "shop" && c.name === "Chef")));
+    if (worker && ROOMS[type]) worker.in = p.id;
+    if (type !== "car") slot++;
   }
-  const filler = env.ground === "sand" ? ["palm", "cactus", "house", "rock"] : env.ground === "snow" ? ["pine", "house", "snowman", "pine"] : env.ground === "asphalt" ? ["tower", "building", "lamp", "car", "tower"] : env.ground === "lava" ? ["rock", "volcano", "rock"] : ["house", "tree", "house", "tree", "lamp"];
-  for (let x = -44; x <= 44; x += 11) for (const side of [-1, 1]) {
-    if (props.some(p => Math.abs(p.x - x) < 10 && Math.sign(p.z) === side)) continue;
-    const t = pick(filler); add(t, x + rand(-1.5, 1.5), side * (6 + (PROP_R[t] || 3) + rand(0, 3)), { color: t === "house" ? pick(["#f2e2c4", "#cfe3f7", "#f7d0d0", "#e3f0c8", "#fff1b8"]) : null });
+  const filler = env.ground === "sand" ? ["palm", "house", "cactus", "house"] : env.ground === "snow" ? ["pine", "house", "snowman", "house"] : env.ground === "asphalt" ? ["tower", "building", "tower", "shop"] : env.ground === "lava" ? ["rock", "volcano", "rock"] : ["house", "tree", "house", "tree"];
+  let fi = 0;
+  for (const side of [1, -1]) while (Math.min(-edge[side][0], edge[side][1]) < 62) {
+    const t = filler[fi++ % filler.length];
+    const pr = lot(t, side, { color: t === "house" ? pick(["#ffd23e", "#8fd0ff", "#ff9d9d", "#b6e38a", "#ffffff", "#ffb066"]) : null, label: t === "shop" ? pick(["CAFE", "TOYS", "BOOKS"]) : "" });
+    if (t === "house" && !keyProps.some(k => k.home)) keyProps.push({ home: true, place: /\b(house|home)\b/g, p: pr });
   }
-  for (let i = 0; i < 10; i++) { const t = env.ground === "sand" ? "palm" : env.ground === "snow" ? "pine" : env.ground === "lava" ? "rock" : "tree"; add(t, rand(-50, 50), (Math.random() < 0.5 ? -1 : 1) * rand(22, 40)); }
-  if (!props.some(p => p.type === "sign")) add("sign", -24, 7.5, { label: "WELCOME" });
+  for (const side of [1, -1]) for (let x = -48; x <= 48; x += 24) add("lamp", x + side * 6, side * 11.6);
+  for (let i = 0; i < 12; i++) { const t = env.ground === "sand" ? "palm" : env.ground === "snow" ? "pine" : env.ground === "lava" ? "rock" : "tree"; add(t, rand(-70, 70), (i % 2 ? -1 : 1) * rand(40, 60)); }
+  if (!/\b(volcano)\b/.test(all) || slot < 3) add("sign", -18, 11.6, { label: "WELCOME" });
 
   const sents = splitSentences(script);
-  let lastChar = null;
-  const faceKw = [[/angry|\bmad\b|furious|rage/, "angry"], [/\bsad\b|lonely/, "sad"], [/shock|scared|surpris|gasp/, "shocked"], [/\bcool\b|\brich\b|swag/, "cool"], [/happy|smil/, "happy"]];
+  const faceKw = [[/angry|\bmad\b|furious|rage/, "angry"], [/\bsad\b|lonely/, "sad"], [/shock|scared|surpris|gasp|afraid|terrified/, "shocked"], [/\bcool\b|\brich\b|swag/, "cool"], [/happy|smil/, "happy"]];
+  let subj = [], recent = []; // who the story is following, most recent first
+  const note = c => { recent = [c, ...recent.filter(x => x !== c)]; };
+  const nearest = (c, pool) => pool.filter(o => o !== c && !!o.in === !!c.in).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0];
+  const everyoneRe = /\b(everyone|everybody|people|the (whole|entire) town|all the \w+|they all)\b/g;
   const beats = sents.map((line, i) => {
     const { narr, chat } = splitDialog(line);
     const low = narr.toLowerCase();
-    let who = characters.filter(c => new RegExp("\\b" + c.name.toLowerCase() + "\\b").test(low));
-    const crowdLine = /everyone|everybody|people|whole town|they all/i.test(narr);
-    if (crowdLine) who = characters.slice();
-    if (!who.length && /\b(he|she|they|him|her)\b/.test(low) && lastChar) who = [lastChar];
-    if (who.length && !crowdLine) lastChar = who[0];
-    let target = null;
-    for (const k of keyProps) if (k.re.test(low)) { target = k.p.id; break; }
-    const actions = [], beatChat = [], faces = {};
-    // spoken words: the speaker talks to whoever was last in focus
+    // everything named in the sentence, in order
+    const named = [];
+    const scan = (re, v) => { for (const m of low.matchAll(re)) named.push({ i: m.index, end: m.index + m[0].length, ...v }); };
+    characters.forEach(c => scan(new RegExp("\\b" + c.name.toLowerCase() + "\\b", "g"), { c }));
+    keyProps.forEach(k => scan(k.place, { p: k.p }));
+    scan(everyoneRe, { all: true }); scan(/\b(nobody|no one)\b/g, { none: true }); scan(/\b(he|she|they|him|her|them)\b/g, { pro: true });
+    named.sort((a, b) => a.i - b.i);
+    let verbs = [];
+    for (const [re, act] of VERBS) for (const m of low.matchAll(re)) if (!verbs.some(v => m.index < v.end && v.i < m.index + m[0].length)) verbs.push({ i: m.index, end: m.index + m[0].length, act, text: m[0] });
+    if (verbs.some(v => v.act === "launch")) { let seen = false; verbs = verbs.filter(v => !["jump", "fly", "bounce"].includes(v.act) && (v.act !== "launch" || (!seen && (seen = true)))); }
+    verbs.sort((a, b) => a.i - b.i); verbs = verbs.slice(0, 4);
+
+    const actions = [], beatChat = [], faces = {}; let lead = null, place = null;
+    const act = (who, d, to, delay) => { actions.push({ who, do: d, to: to || null, delay }); if (!lead) lead = who; };
+    verbs.forEach((v, n) => {
+      const a0 = n ? verbs[n - 1].end : 0, b1 = n + 1 < verbs.length ? verbs[n + 1].i : low.length;
+      const before = named.filter(m => m.i >= a0 && m.i < v.i), after = named.filter(m => m.i >= v.end && m.i < b1);
+      const last = before[before.length - 1], gap = last ? low.slice(last.end, v.i) : "";
+      if (before.some(m => m.none)) return; // "nobody danced": nothing to show
+      const obj = after.find(m => m.c || m.p), objC = after.find(m => m.c)?.c || (after.some(m => m.pro) && ["hit", "laugh", "look", "run", "walk", "point", "wave"].includes(v.act) ? recent.find(c => !subj.includes(c)) : null);
+      let who = [], thing = null;
+      const same = n && last && /\b(and|then|,)\s*(\w+\s)?$/.test(gap) && !last.pro; // "saw the king and laughed": still the same person
+      if (!same && before.some(m => m.all)) who = characters.filter(c => c !== objC);
+      else if (!same && before.some(m => m.c)) who = [...new Set(before.filter(m => m.c).map(m => m.c))];
+      else if (!same && last && last.p && PROP_ACTS.includes(v.act)) thing = last.p;
+      if (!who.length && !thing) who = subj.length ? subj : recent.length ? [recent[0]] : [characters[0]];
+      who = who.filter(c => c !== objC);
+      const phrase = low.slice(Math.max(a0, v.i - 26), v.i);
+      if (who.length) { subj = who; who.slice().reverse().forEach(c => who.length < 4 && note(c)); }
+      if (NEG.test(phrase) && v.act !== "launch") { who.forEach(c => { act(c.id, "refuse"); faces[c.id] = "cool"; }); return; }
+      if (thing) { act(thing.id, v.act === "fall" ? "shake" : v.act === "leave" || v.act === "flee" ? "run" : v.act); return; }
+      const to = obj && obj.p ? obj.p : null, link = obj ? low.slice(v.i, obj.i) : "";
+      if (to) place = to;
+      const many = who.length > 1;
+      switch (v.act) {
+        case "walk": case "run": {
+          const chase = /chas/.test(v.text) && objC;
+          if (chase) act(objC.id, v.act === "run" ? "flee" : "leave");
+          who.forEach(c => {
+            if (objC && !(to && obj.p)) { act(c.id, v.act, objC.id, chase ? 350 : 0); if (/hug/.test(v.text)) faces[c.id] = faces[objC.id] = "happy"; }
+            else if (to && ROOMS[to.type] && (/\b(in|into|inside|enter\w*|visit\w*|home)\b/.test(link + (obj ? low.slice(obj.i, obj.end) : "")) || /went/.test(v.text))) act(c.id, c.in === to.id ? "look" : "enter", to.id);
+            else act(c.id, v.act, to ? to.id : null);
+          });
+          break;
+        }
+        case "leave": who.forEach(c => act(c.id, c.in || to || /out/.test(v.text) ? "exit" : "leave")); break;
+        case "flee": who.forEach(c => act(c.id, "flee", objC ? objC.id : to ? to.id : null)); break;
+        case "hit": who.forEach(c => act(c.id, objC ? "run" : "point", objC ? objC.id : null)); if (objC) { act(objC.id, "fall", null, 1900); faces[who[0]?.id] = "angry"; } break;
+        case "explode": if (to && !before.some(m => m.c)) act(to.id, "explode"); else if (to) { who.forEach(c => act(c.id, "point", to.id)); act(to.id, "explode", null, 700); } else who.forEach(c => act(c.id, "explode")); break;
+        case "jump": case "wave": case "dance": case "laugh": case "shake": case "look": case "point": case "bounce":
+          // aimed at someone: the person named, or for a crowd, the nearest neighbour
+          who.forEach(c => { const t = objC || (many ? nearest(c, who) : null); act(c.id, v.act, t ? t.id : to ? to.id : null); });
+          if (v.act === "wave") who.slice(0, 3).forEach(c => beatChat.push({ who: c.id, text: /goodbye/.test(v.text) ? "bye!" : pick(["hi!", "hello!", "hey!"]) }));
+          if (v.act === "look" && objC) note(objC);
+          break;
+        default: who.forEach(c => act(c.id, v.act));
+      }
+      if (objC) note(objC), who.length < 4 && who.slice().reverse().forEach(note);
+    });
+
+    // spoken words: work out who says it and who they're saying it to
     if (chat.length) {
-      const speaker = who[0] || lastChar || characters[0];
-      const listener = characters.find(c => c !== speaker && c === lastChar) || characters.find(c => c !== speaker);
-      beatChat.push({ who: speaker.id, text: chat.join(" ") });
-      actions.push({ who: speaker.id, do: "talk", to: listener ? listener.id : null });
-      if (listener) actions.push({ who: listener.id, do: "look", to: speaker.id });
-      if (/!|or\b|now\b|get out|go away/i.test(chat.join(" "))) faces[speaker.id] = "angry";
-      who = who.filter(c => c !== speaker);
+      const sv = low.match(/\b(said|says|asked|asks|yelled|shouted|screamed|told|replied|whispered|answered)\b/), at = sv ? sv.index : low.length;
+      const cs = named.filter(m => m.c), pre = cs.filter(m => m.i < at), post = cs.filter(m => m.i > at);
+      const all = named.some(m => m.all && m.i < at);
+      const speaker = pre.length ? pre[pre.length - 1].c : post.length ? post[0].c : all ? characters[0] : recent[0] || characters[0];
+      const listener = (pre.length && post.length ? post[0].c : null) || recent.find(c => c !== speaker) || characters.find(c => c !== speaker);
+      beatChat.unshift({ who: speaker.id, text: chat.join(" ") });
+      act(speaker.id, "talk", listener ? listener.id : null);
+      if (listener && !actions.some(a => a.who === listener.id)) actions.push({ who: listener.id, do: "look", to: speaker.id });
+      if (/!|\bor\b|now\b|get out|go away/i.test(chat.join(" "))) faces[speaker.id] = "angry";
+      if (listener) note(listener); note(speaker); subj = [speaker]; lead = speaker.id;
     }
-    for (const [re, act] of VERBS) {
-      const m = low.match(re);
-      if (!m) continue;
-      const before = low.slice(Math.max(0, m.index - 28), m.index);
-      const negated = act !== "launch" && NEG.test(before);
-      if (negated) { who.forEach(c => { actions.push({ who: c.id, do: "refuse" }); faces[c.id] = "cool"; }); break; }
-      if ((act === "explode") && target && !who.some(c => low.indexOf(c.name.toLowerCase()) < m.index && /\b(he|she|bob)\b exploded/.test(low))) { actions.push({ who: target, do: "explode" }); break; }
-      if (act === "launch" && target && props.find(p => p.id === target)?.type === "rocket") { actions.push({ who: target, do: "launch" }); }
-      const targetForMove = (act === "walk" || act === "run") ? target : null;
-      who.forEach(c => actions.push({ who: c.id, do: act, to: targetForMove || ((act === "point" || act === "look") ? target : null) }));
-      if (act === "wave" && /hello|hi\b/.test(low)) who.slice(0, 3).forEach(c => beatChat.push({ who: c.id, text: pick(["hi", "hello!", "hey"]) }));
-      break;
-    }
-    for (const [re, f] of faceKw) if (re.test(low)) { who.forEach(c => faces[c.id] = f); break; }
-    const has = d => actions.some(a => a.do === d);
-    const shot = i === 0 ? "aerial" : has("explode") ? "wide" : (has("walk") || has("run")) ? "wide" : has("launch") ? "low" : chat.length ? "close" : i % 3 === 2 ? "orbit" : "close";
-    const mainActor = actions.find(a => !["look"].includes(a.do));
-    const focus = i === 0 ? null : has("explode") ? actions.find(a => a.do === "explode").who : mainActor ? mainActor.who : (lastChar ? lastChar.id : null);
-    return { line, shot, focus, actions, faces, chat: beatChat };
+    if (!verbs.length && !chat.length) { const c = named.filter(m => m.c).map(m => m.c); if (c.length) { subj = [c[0]]; c.reverse().forEach(note); } }
+    const mood = subj.length && !named.some(m => m.all) ? subj : characters;
+    for (const [re, f] of faceKw) if (re.test(low)) { mood.forEach(c => faces[c.id] = f); break; }
+    const has = (...d) => actions.some(a => d.includes(a.do));
+    const shot = i === 0 ? (chat.length ? "wide" : "aerial") : has("explode", "walk", "run", "enter", "exit", "leave", "flee") ? "wide" : has("launch") ? "low" : chat.length ? "close" : actions.length > 3 ? "wide" : i % 3 === 2 ? "orbit" : "close";
+    const boom = actions.find(a => a.do === "explode");
+    const focus = i === 0 || (actions.length > 3 && !chat.length) ? null : boom ? boom.who : lead || (named.find(m => m.p) || {}).p?.id || (subj[0] || recent[0] || {}).id || null;
+    return { line, shot, focus, actions, faces, chat: beatChat.filter((c, k, a) => a.findIndex(x => x.who === c.who) === k) };
   });
   if (!beats.length) beats.push({ line: "In this town, nothing happens.", shot: "aerial", focus: null, actions: [], faces: {}, chat: [] });
   return normalize({ title: "In This Town", environment: env, props, characters, beats });
@@ -1792,8 +2059,10 @@ function endSting() {
   [[0, 67], [0.16, 66], [0.32, 65], [0.48, 64]].forEach(([d, n]) => pluck(t + d, n, 0.09));
   [48, 60, 64, 72].forEach(n => marimba(t + 0.85, n, 0.08));
 }
+const sfxAt = {};
 function sfx(name) {
-  if (!bus) return;
+  if (!bus || audioCtx.currentTime - (sfxAt[name] ?? -9) < 0.5) return;
+  sfxAt[name] = audioCtx.currentTime;
   const t = audioCtx.currentTime + 0.005;
   switch (name) {
     case "whoosh": noise(bus, t, { dur: 0.26, vol: 0.13, from: 500, to: 3200, q: 1.2 }); break;
@@ -1921,7 +2190,10 @@ function applyBeatInstant(b) {
     const e = ents[a.who]; if (!e) continue;
     if (a.do === "explode" || a.do === "die" || a.do === "launch") { e.obj.visible = false; e.exploded = true; continue; }
     startAction(e, a.do, a.to);
-    if ((a.do === "walk" || a.do === "run") && e.dest) { e.obj.position.x = e.dest.x; e.obj.position.z = e.dest.z; e.act = "idle"; if (e.arriveFace) e.obj.rotation.y = yawTo(e, e.arriveFace.obj.position); }
+    if (TRIPS.includes(a.do)) {
+      if (e.kind === "char") { finishTrip(e); if (e.arriveFace) e.obj.rotation.y = yawTo(e, e.arriveFace.obj.position); }
+      else { e.obj.position.x = e.dest.x; e.act = "idle"; }
+    }
     if (a.do === "appear") e.obj.scale.setScalar(e.baseScale);
     if (a.do === "vanish") e.obj.visible = false;
   }
@@ -1930,12 +2202,15 @@ async function runBeat(i, my, clip) {
   const b = spec.beats[i];
   markBeat(i);
   clearBubbles();
+  // last line's party is over: stop dancing or crying unless this line says otherwise
+  for (const e of Object.values(ents)) { e.queue = []; if (e.act === "dance" || e.act === "cry") { e.act = "idle"; e.t = 0; } if (!moving(e)) e.faceTarget = null; }
   for (const [id, f] of Object.entries(b.faces || {})) setFace(ents[id], f);
   const prevShot = cam.shot, prevFocus = cam.focus;
   cam.shot = b.shot; cam.focus = b.focus; cam.beatT = 0;
   if (prevShot !== b.shot || prevFocus !== b.focus || i === 0) { cam.a = rand(-0.9, 0.9);
     // someone walking to a building: film from the street side so the door stays in view
-    const trip = b.actions.find(a => (a.do === "walk" || a.do === "run") && a.to && ents[a.to]?.kind === "prop");
+    const trip = b.actions.find(a => ["walk", "run", "enter"].includes(a.do) && a.to && ents[a.to]?.kind === "prop");
+    if (spec.environment.road && (!b.focus || b.actions.some(a => ["walk", "run", "leave", "flee"].includes(a.do)))) cam.a = (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2 + rand(-0.28, 0.28); // look down the street so everyone fits the tall frame
     if (trip) cam.a = ents[trip.to].obj.rotation.y + (Math.random() < 0.5 ? -0.55 : 0.55);
     const whip = i > 0 && i === spec.beats.length - 1; cutTo(whip ? "whip" : "zoom"); sfx("whoosh"); }
   // listeners turn toward whoever is speaking
@@ -1944,10 +2219,14 @@ async function runBeat(i, my, clip) {
     setTimeout(() => { if (my === playToken) { showBubble(sp, c.text); sfx("pop"); } }, 200);
     for (const e of Object.values(ents)) if (e.kind === "char" && e !== sp && !e.exploded && e.obj.position.distanceTo(sp.obj.position) < 18 && !b.actions.some(a => a.who === e.id)) e.faceTarget = sp;
   }
-  b.actions.forEach((a, k) => setTimeout(() => { if (my !== playToken) return; startAction(ents[a.who], a.do, a.to); if (ACT_SFX[a.do] && b.actions.findIndex(x => x.do === a.do) === k) sfx(ACT_SFX[a.do]); }, 280 + k * 140 + (a.do === "jump" ? rand(0, 160) : 0)));
+  // a crowd reacts in a quick ripple, not in lockstep
+  const nth = {};
+  b.actions.forEach(a => { const k = nth[a.who] === undefined ? (nth[a.who] = Object.keys(nth).length) : nth[a.who]; setTimeout(() => { if (my === playToken) perform(ents[a.who], a, i); }, 200 + Math.min(k, 8) * 110 + (a.delay || 0)); });
   const cap = showCaption(b.line);
-  const moving = b.actions.some(a => a.do === "walk" || a.do === "run");
-  await Promise.all([speakLine(b.line, cap, my, clip), wait(moving ? 2200 : 1300)]);
+  const trips = b.actions.some(a => TRIPS.includes(a.do));
+  await Promise.all([speakLine(b.line, cap, my, clip), wait(trips ? 2000 : 1300)]);
+  // let whoever is on the move get there before cutting away
+  for (let k = 0; k < 20 && my === playToken && b.actions.some(a => !["leave", "flee"].includes(a.do) && ents[a.who] && !ents[a.who].exploded && (moving(ents[a.who]) || ents[a.who].queue.length)); k++) await wait(100);
   if (my !== playToken) return;
   await wait(80);
 }
@@ -2119,6 +2398,7 @@ function renderGallery() {
 function loadVideo(v) {
   gallery.close();
   scriptEl.value = v.script || v.spec.beats.map(b => b.line).join(" "); $("#env").value = v.env || ""; $("#notes").value = v.notes || "";
+  if (v.spec.v !== 2) v.spec = normalize({ ...v.spec, props: v.spec.props.map(p => ({ ...p, x: p.x * 1.7, z: p.z * 1.7, rot: undefined })), characters: v.spec.characters.map(c => ({ ...c, x: c.x * 1.7, z: c.z })) }) || v.spec;
   checkScript(); saveDraft(); useSpec(v.spec, v.source);
   setStatus("Playing “" + videoTitle(v) + "”.");
 }
@@ -2140,6 +2420,7 @@ window.__itt.setShot = (shot, focus) => { cam.shot = shot; cam.focus = focus; ca
 window.__itt.ents = () => ents;
 window.__itt.cam = cam;
 window.__itt.fetchVoice = fetchVoice;
+window.__itt.stage = quickStage;
 window.__itt.showBubble = (id, text) => showBubble(ents[id], text);
 window.__itt.startAction = (id, act, to) => startAction(ents[id], act, to);
 })();
