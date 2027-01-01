@@ -24,7 +24,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         text,
         model_id: MODEL_ID,
-        voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.15, use_speaker_boost: true, speed: 1.08 },
+        voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.3, use_speaker_boost: true, speed: 1.15 },
       }),
     });
     if (!r.ok) {

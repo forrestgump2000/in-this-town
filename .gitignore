@@ -5,3 +5,5 @@ public/index.html
 .env
 .env.*
 .DS_Store
+.vercel
+.env*

@@ -70,6 +70,8 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px}
 .narrator .mic svg{width:18px;height:18px;fill:#fff}
 .narrator b{display:block;font-size:14px}
 .narrator span{font-size:12.5px;color:var(--muted)}
+.narrator .txt{min-width:0;flex:1}
+.narrator .btn{padding:8px 12px;font-size:13px;flex:none}
 .narrator .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none;margin-left:auto}
 .narrator .dot.ok{background:var(--brick-green)}
 .narrator .dot.warn{background:var(--brick-yellow)}
@@ -91,24 +93,50 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px}
 .phone canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 .phone canvas:active{cursor:grabbing}
 
-/* game-client chrome drawn over the stage */
+/* comic speech bubbles drawn over the stage */
 .hud{position:absolute;inset:0;pointer-events:none;font-family:"Rubik",system-ui,sans-serif}
-.hud-btns{position:absolute;top:10px;left:10px;display:flex;gap:6px}
-.hud-btn{width:30px;height:30px;border-radius:8px;background:rgba(0,0,0,.5);display:grid;place-items:center}
-.hud-btn svg{width:16px;height:16px;fill:#fff}
-.chatlog{position:absolute;top:46px;left:10px;width:62%;display:flex;flex-direction:column;gap:2px;font-size:clamp(9px,3cqw,12px);font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.9)}
-.chatlog div{background:rgba(0,0,0,.28);padding:2px 6px;border-radius:4px;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chatlog .who{color:var(--c,#7fd3ff)}
-.players{position:absolute;top:10px;right:10px;min-width:30%;max-width:42%;background:rgba(0,0,0,.45);border-radius:6px;padding:4px 0;font-size:clamp(9px,2.9cqw,12px);color:#fff}
-.players .ph{padding:2px 8px 4px;font-weight:700;opacity:.8;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:2px}
-.players .pr{padding:1px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bubble{position:absolute;left:0;top:0;transform:translate(-50%,-100%);background:#fff;color:#111;font-weight:700;font-size:clamp(10px,3.6cqw,15px);line-height:1.2;padding:6px 10px;border-radius:10px;max-width:56%;text-align:center;box-shadow:0 2px 0 rgba(0,0,0,.25);will-change:transform}
-.bubble::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fff}
+.bubble{position:absolute;left:0;top:0;transform:translate(-50%,-100%);background:#fff;color:#111;font-family:var(--display);font-size:clamp(13px,4.6cqw,20px);line-height:1.1;padding:7px 12px 6px;border-radius:14px;border:3px solid #111;max-width:62%;text-align:center;will-change:transform;animation:bubblepop .22s cubic-bezier(.3,1.6,.5,1)}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-11px;margin-left:-8px;width:14px;height:14px;background:#fff;border-right:3px solid #111;border-bottom:3px solid #111;transform:rotate(45deg) skew(8deg,8deg)}
+@keyframes bubblepop{from{scale:.3;opacity:0}to{scale:1;opacity:1}}
+/* macro-lens blur at the top and bottom edges, like a photo of a miniature */
+.lens{position:absolute;inset:0;pointer-events:none;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
+  -webkit-mask:linear-gradient(#000,transparent 20%,transparent 80%,#000);mask:linear-gradient(#000,transparent 20%,transparent 80%,#000)}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:flash .28s ease-out}
+@keyframes flash{from{opacity:.55}to{opacity:0}}
+.phone canvas.whip{filter:blur(7px)}
 
-.caption{position:absolute;left:6%;right:6%;top:58%;text-align:center;pointer-events:none;font-family:var(--display);font-size:clamp(22px,7.4cqw,40px);line-height:1.12;color:#fff;text-transform:uppercase;
-  paint-order:stroke fill;-webkit-text-stroke:6px #000;text-shadow:0 4px 0 rgba(0,0,0,.6)}
-.caption .w{display:inline-block;margin:0 .22em;transition:transform .08s}
-.caption .w.on{color:var(--brick-yellow);transform:scale(1.12) rotate(-2deg)}
+/* one word at a time, popped in on the beat */
+.caption{position:absolute;left:4%;right:4%;top:60%;text-align:center;pointer-events:none;font-family:var(--display);font-size:clamp(34px,13.5cqw,72px);line-height:1;color:#fff;text-transform:uppercase;
+  paint-order:stroke fill;-webkit-text-stroke:9px #000;text-shadow:0 6px 0 rgba(0,0,0,.55)}
+.caption .w{display:inline-block;animation:wordpop .16s cubic-bezier(.3,1.8,.5,1)}
+.caption .w.hot{color:var(--brick-yellow)}
+@keyframes wordpop{from{transform:scale(.55) rotate(-4deg)}to{transform:scale(1) rotate(0)}}
+
+/* My videos */
+dialog.gallery{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--fg);padding:0;width:min(920px,calc(100vw - 32px));max-height:calc(100vh - 48px)}
+dialog.gallery::backdrop{background:rgba(5,7,14,.7)}
+.gal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
+.gal-head h2{margin:0;font-family:var(--display);font-weight:400;font-size:26px;letter-spacing:.01em}
+.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding:20px}
+.vcard{display:flex;flex-direction:column;gap:8px;min-width:0}
+.vcard .thumb{position:relative;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:var(--panel-2);border:1px solid var(--line);padding:0;width:100%}
+.vcard .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.vcard .thumb .pl{position:absolute;inset:auto 8px 8px auto;width:34px;height:34px;border-radius:9px;background:var(--brick-yellow);display:grid;place-items:center;box-shadow:0 3px 0 #9b7c06}
+.vcard .thumb .pl svg{width:15px;height:15px;margin-left:2px}
+.vcard .t{font-weight:700;font-size:14px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.vcard .m{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;align-items:center}
+.vcard .acts2{display:flex;gap:6px}
+.vcard .del,.vcard .remix{background:none;color:var(--muted);padding:6px 8px;border:1px solid var(--line);flex:1;font-size:12px;border-radius:6px}
+.vcard .remix{color:var(--fg);font-weight:700}
+.vcard .remix:hover{background:var(--panel-2)}
+.vcard .del:hover,.vcard .del.sure{color:var(--brick-red);background:var(--panel-2)}
+@media (max-width:480px){.gal-grid{grid-template-columns:1fr 1fr;gap:12px;padding:14px}}
+.gal-empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.hbtns{display:flex;gap:8px;align-items:center}
+.btn-vids{background:var(--panel-2);color:var(--fg);border:1px solid var(--line);padding:10px 14px;font-weight:700;display:inline-flex;gap:8px;align-items:center}
+.btn-vids .count{background:var(--brick-yellow);color:var(--ink);border-radius:999px;font-size:12px;padding:0 7px;min-width:20px;text-align:center}
+.btn-vids svg{width:16px;height:16px;fill:currentColor}
 .dots{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:4px;pointer-events:none}
 .dots i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.3)}
 .dots i.done{background:#fff}
@@ -119,14 +147,17 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px}
 .overlay .ol-text{font-family:var(--display);color:#fff;font-size:20px;-webkit-text-stroke:4px #000;paint-order:stroke fill;text-align:center;padding:0 16px}
 .stagectl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .drag-hint{font-size:12px;color:var(--muted);text-align:center}
-@media (prefers-reduced-motion:reduce){.btn,.caption .w{transition:none}.status.busy::before{animation:none}}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}.caption .w,.bubble{animation:none}.status.busy::before{animation:none}}
 </style>
 
 <div class="app">
   <header>
     <h1 class="logo" aria-label="In This Town"><span>IN</span><span>THIS</span><span>TOWN</span></h1>
-    <p class="tag">Write a script that starts with “In this town…”, describe the place, and AI builds it as a blocky game world and films it like a short, narrated in the classic shorts voice.</p>
+    <div class="hbtns">
+      <button class="btn-vids" id="vidsBtn"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg>My videos <span class="count" id="vidCount">0</span></button>
+    </div>
   </header>
+  <p class="tag" style="margin-top:-8px">Write a script that starts with “In this town…”, describe the place, and AI builds it out of toy bricks and cuts it together like a short, with narration, music and one-word captions.</p>
 
   <main>
     <section class="panel" aria-label="Script editor">
@@ -153,7 +184,8 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px}
 
       <div class="narrator" aria-live="polite">
         <div class="mic"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg></div>
-        <div><b id="narrName">Narrator: Adam</b><span id="narrNote">The deep, deadpan voice from “In this town” shorts.</span></div>
+        <div class="txt"><b id="narrName">Narrator: Adam</b><span id="narrNote">The deep, deadpan voice from “In this town” shorts.</span></div>
+        <button class="btn btn-ghost" id="natBtn" hidden>Get natural voice</button>
         <i class="dot" id="narrDot"></i>
       </div>
 
@@ -166,15 +198,9 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px}
     <section class="stagecol" aria-label="Video preview">
       <div class="phone" id="phone">
         <canvas id="stage" aria-label="3D town preview"></canvas>
-        <div class="hud" aria-hidden="true">
-          <div id="bubbles"></div>
-          <div class="hud-btns">
-            <div class="hud-btn"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></div>
-            <div class="hud-btn"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4z"/></svg></div>
-          </div>
-          <div class="chatlog" id="chatlog"></div>
-          <div class="players"><div class="ph">People</div><div id="plist"></div></div>
-        </div>
+        <div class="lens"></div>
+        <div class="hud" aria-hidden="true"><div id="bubbles"></div></div>
+        <div class="flash" id="flash"></div>
         <div class="caption" id="caption" aria-live="polite"></div>
         <div class="dots" id="dots"></div>
         <div class="overlay" id="overlay">
@@ -185,11 +211,21 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px}
       <div class="stagectl">
         <button class="btn btn-ghost" id="playBtn">Play</button>
         <button class="btn btn-ghost" id="stopBtn">Stop</button>
+        <button class="btn btn-ghost" id="musicBtn" aria-pressed="true">Music on</button>
       </div>
       <div class="drag-hint">Drag to look around when it isn’t playing. Scroll to zoom.</div>
     </section>
   </main>
 </div>
+
+<dialog class="gallery" id="gallery" aria-labelledby="galTitle">
+  <div class="gal-head">
+    <h2 id="galTitle">My videos</h2>
+    <button class="btn btn-ghost" id="galClose">Close</button>
+  </div>
+  <div class="gal-grid" id="galGrid"></div>
+  <div class="gal-empty" id="galEmpty" hidden>No videos yet. Build a town and it shows up here.</div>
+</dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
@@ -215,20 +251,24 @@ renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.LinearToneMapping;
+renderer.toneMappingExposure = 0.92;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, 9 / 16, 0.1, 600);
-const hemi = new THREE.HemisphereLight(0xdff0ff, 0x7a6a55, 1.5);
+const hemi = new THREE.HemisphereLight(0xdff0ff, 0x7a6a55, 0.7);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 220 });
-sun.shadow.bias = -0.0006;
-sun.shadow.radius = 3;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.04;
+sun.shadow.radius = 1.4;
 scene.add(sun, sun.target);
+// soft light from the camera so faces never go dark
+const fill = new THREE.DirectionalLight(0xffffff, 0.9);
+scene.add(fill, fill.target);
 
 let world = new THREE.Group();
 scene.add(world);
@@ -252,25 +292,98 @@ function shade(hex, amt) {
   c.setHSL(hsl.h, hsl.s, clamp(hsl.l + amt, 0, 1));
   return "#" + c.getHexString();
 }
-// Smooth plastic, like parts in a block-building game
+// Glossy toy plastic: reflects the sky environment map
 const matCache = new Map();
 function mat(color, opts = {}) {
   const key = color + JSON.stringify(opts);
   if (matCache.has(key)) return matCache.get(key);
-  const m = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.62, metalness: 0 }, opts));
+  const m = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.3, metalness: 0, envMapIntensity: 0.75 }, opts));
   matCache.set(key, m);
   return m;
 }
-function gridTexture(hex) {
+// A small sky with a soft window of light, blurred into reflections for the plastic
+const envCache = new Map();
+function skyEnvironment(name, sky) {
+  if (envCache.has(name)) return envCache.get(name);
+  const s = new THREE.Scene();
+  const k = name === "night" ? 0.35 : name === "storm" ? 0.7 : 1;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), new THREE.MeshBasicMaterial({ map: skyTexture(sky.top, sky.bot), side: THREE.BackSide }));
+  dome.material.color.setScalar(k); s.add(dome);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(50, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color("#6d7466").multiplyScalar(k) }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -6; s.add(floor);
+  for (const [x, y, z, w, h, i] of [[18, 26, 16, 16, 12, 7], [-28, 16, 8, 8, 18, 3]]) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(sky.sun).multiplyScalar(i * k), side: THREE.DoubleSide }));
+    p.position.set(x, y, z); p.lookAt(0, 0, 0); s.add(p);
+  }
+  const gen = new THREE.PMREMGenerator(renderer);
+  const t = gen.fromScene(s, 0.02).texture; gen.dispose();
+  envCache.set(name, t);
+  return t;
+}
+// Painted studs for the far part of the baseplate (real ones are used up close)
+function studTexture(hex) {
   const c = document.createElement("canvas"); c.width = c.height = 128;
   const g = c.getContext("2d");
   g.fillStyle = hex; g.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "255,255,255"},${rand(0.015, 0.04)})`; g.fillRect(rand(0, 128), rand(0, 128), rand(2, 7), rand(2, 7)); }
-  g.strokeStyle = "rgba(0,0,0,.13)"; g.lineWidth = 3; g.strokeRect(0, 0, 128, 128);
-  g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 2; g.strokeRect(3, 3, 122, 122);
+  g.fillStyle = "rgba(0,0,0,.2)"; g.beginPath(); g.arc(58, 72, 39, 0, 7); g.fill();
+  g.fillStyle = hex; g.beginPath(); g.arc(64, 64, 38, 0, 7); g.fill();
+  g.strokeStyle = "rgba(255,255,255,.22)"; g.lineWidth = 4; g.beginPath(); g.arc(64, 64, 36, -1.9, 0.5); g.stroke();
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
+}
+// Two courses of 2-wide bricks, tinted by the material colour
+let brickTex = null;
+function brickMat(color) {
+  if (!brickTex) {
+    const c = document.createElement("canvas"); c.width = c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, 256, 256);
+    const brick = (x, y) => {
+      g.fillStyle = "rgba(0,0,0,.32)"; g.fillRect(x, y + 122, 256, 6); g.fillRect(x + 250, y, 6, 128);
+      g.fillStyle = "rgba(0,0,0,.1)"; g.fillRect(x, y + 114, 250, 8); g.fillRect(x + 243, y, 7, 122);
+    };
+    brick(0, 0); brick(-128, 128); brick(128, 128);
+    brickTex = new THREE.CanvasTexture(c); brickTex.wrapS = brickTex.wrapT = THREE.RepeatWrapping; brickTex.colorSpace = THREE.SRGBColorSpace; brickTex.anisotropy = 8;
+  }
+  const key = "brick" + color;
+  if (!matCache.has(key)) matCache.set(key, new THREE.MeshStandardMaterial({ color, map: brickTex, roughness: 0.34, envMapIntensity: 0.7 }));
+  return matCache.get(key);
+}
+// Box with softened edges so every part catches a highlight. UVs are in world units (1 tile = 2 units).
+function roundBox(w, h, d, r) {
+  r = Math.min(r, Math.min(w, h, d) * 0.3);
+  const geo = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3).toNonIndexed();
+  const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv;
+  const n = new V3(), perFace = P.count / 6, half = 1 / 6;
+  const off = v => { const k = v - Math.sign(v) * half; return Math.abs(k) < 1e-4 ? 0 : k; };
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    n.set(off(x), off(y), off(z)).normalize();
+    const px = Math.sign(x) * (w / 2 - r) + n.x * r, py = Math.sign(y) * (h / 2 - r) + n.y * r, pz = Math.sign(z) * (d / 2 - r) + n.z * r;
+    P.setXYZ(i, px, py, pz); N.setXYZ(i, n.x, n.y, n.z);
+    const side = Math.floor(i / perFace);
+    if (side < 2) U.setXY(i, (pz + d / 2) / 2, (py + h / 2) / 2);
+    else if (side < 4) U.setXY(i, (px + w / 2) / 2, (pz + d / 2) / 2);
+    else U.setXY(i, (px + w / 2) / 2, (py + h / 2) / 2);
+  }
+  return geo;
+}
+const STUD_GEO = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 14);
+// A grid of studs on top of a w x d plate; skipW/skipD leaves out the part covered by the next layer
+const studM = new THREE.Matrix4();
+function studs(parent, w, d, color, x = 0, y = 0, z = 0, skipW = 0, skipD = 0, m) {
+  const nx = Math.max(1, Math.floor(w + 0.05)), nz = Math.max(1, Math.floor(d + 0.05)), at = [];
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+    const sx = i - (nx - 1) / 2, sz = k - (nz - 1) / 2;
+    if (Math.abs(sx) < skipW / 2 && Math.abs(sz) < skipD / 2) continue;
+    at.push([sx, sz]);
+  }
+  const im = new THREE.InstancedMesh(STUD_GEO, m || mat(color), at.length);
+  at.forEach(([sx, sz], i) => im.setMatrixAt(i, studM.makeTranslation(sx, 0, sz)));
+  im.position.set(x, y + 0.1, z); im.castShadow = at.length < 400; im.receiveShadow = true;
+  parent.add(im);
+  return im;
 }
 function textCanvas(text, { fg = "#fff", bg = "rgba(0,0,0,.55)", font = '700 44px Rubik, sans-serif', pad = 22, h = 64, radius = 14, stroke = null } = {}) {
   const c = document.createElement("canvas"); const g = c.getContext("2d");
@@ -295,13 +408,21 @@ function labelSprite(text, height = 1, opts) {
   return s;
 }
 function bx(parent, w, h, d, color, x = 0, y = 0, z = 0, m) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || mat(color));
+  const mesh = new THREE.Mesh(Math.min(w, h, d) < 0.16 ? new THREE.BoxGeometry(w, h, d) : roundBox(w, h, d, 0.13), m || mat(color));
   mesh.position.set(x, y + h / 2, z);
   mesh.castShadow = true; mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
 }
-function cyl(parent, rt, rb, h, color, x = 0, y = 0, z = 0, seg = 10, m) {
+const wall = (parent, w, h, d, color, x, y, z) => bx(parent, w, h, d, color, x, y, z, brickMat(color));
+// glass pane in a chunky contrast-colour frame, facing +z
+function framedWindow(g, x, y, z, w, h, frame) {
+  bx(g, w + 0.5, h + 0.5, 0.3, frame, x, y - 0.25, z);
+  glowers.push(bx(g, w, h, 0.2, "#9fd8ff", x, y, z + 0.14, mat("#9fd8ff", { roughness: 0.06 })));
+  bx(g, 0.14, h, 0.1, frame, x, y, z + 0.27);
+  bx(g, w + 0.8, 0.22, 0.55, frame, x, y - 0.42, z + 0.12);
+}
+function cyl(parent, rt, rb, h, color, x = 0, y = 0, z = 0, seg = 20, m) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m || mat(color));
   mesh.position.set(x, y + h / 2, z);
   mesh.castShadow = true; mesh.receiveShadow = true;
@@ -325,67 +446,76 @@ function signBoard(parent, text, w, h, x, y, z, bg = "#fff7d6", fg = "#2b1d0e") 
 const glowers = [], flickers = [], spinners = [];
 let isNight = false;
 const PROP_R = { house: 5, shop: 6, tower: 5, tree: 2.5, pine: 2.5, car: 3, lamp: 1, rock: 2, fence: 4.5, fountain: 4.5, sign: 1.5, bench: 2, cactus: 1.5, snowman: 1.5, campfire: 2, tent: 3.5, well: 2.5, statue: 2.5, crate: 1.5, portal: 3, castle: 11, volcano: 12, school: 8, building: 6, palm: 2.5, pool: 5, rocket: 3 };
-const PROP_H = { house: 7.5, shop: 6, tower: 20, tree: 7, pine: 9, car: 2.6, lamp: 5.5, rock: 2, fence: 2, fountain: 4, sign: 4, bench: 1.5, cactus: 4, snowman: 5, campfire: 2, tent: 4, well: 4, statue: 7, crate: 2, portal: 7, castle: 16, volcano: 16, school: 10, building: 9, palm: 9, pool: 1, rocket: 14 };
+const PROP_H = { house: 8, shop: 8, tower: 20, tree: 7, pine: 9, car: 2.6, lamp: 5.5, rock: 2, fence: 2, fountain: 4, sign: 4, bench: 1.5, cactus: 4, snowman: 5, campfire: 2, tent: 4, well: 4, statue: 7, crate: 2, portal: 7, castle: 16, volcano: 16, school: 10, building: 9, palm: 9, pool: 1, rocket: 14 };
 
 function buildProp(p) {
   const g = new THREE.Group();
   const c = p.color;
   switch (p.type) {
     case "house": {
-      bx(g, 6, 4.2, 6, c || "#f2e2c4");
-      bx(g, 6.3, 0.35, 6.3, "#8c8c8c", 0, 0, 0);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.9, 2.8, 4), mat(p.roof || "#c2413a"));
-      roof.rotation.y = Math.PI / 4; roof.position.y = 4.2 + 1.4; roof.castShadow = true; g.add(roof);
-      bx(g, 1.3, 2.3, 0.2, "#7a4a24", 0, 0, 3.05);
-      for (const sx of [-1.9, 1.9]) { const w = bx(g, 1.2, 1.1, 0.2, "#9fd8ff", sx, 2.2, 3.05, mat("#9fd8ff", { roughness: 0.1 })); glowers.push(w); }
-      bx(g, 0.8, 1.6, 0.8, "#8b8b8b", 1.6, 5.2, -1);
+      const body = c || "#ffd23e", roof = p.roof || (/^#(c|d|e|f)[0-9a-f]{3}3/i.test(body) ? "#d8342c" : pick(["#d8342c", "#2268d8", "#2f9e44"])), trim = "#ffffff";
+      bx(g, 7, 0.4, 7, "#9aa3ad");
+      wall(g, 6, 4, 6, body, 0, 0.4, 0);
+      for (let i = 0; i < 4; i++) {
+        const w = 8 - i * 2;
+        bx(g, w, 0.8, 7, roof, 0, 4.4 + i * 0.8, 0);
+        studs(g, w, 7, roof, 0, 5.2 + i * 0.8, 0, i < 3 ? w - 2 : 0, 99);
+      }
+      bx(g, 1.9, 2.9, 0.3, trim, 0, 0.4, 3);
+      bx(g, 1.4, 2.5, 0.3, roof, 0, 0.4, 3.12);
+      bx(g, 0.2, 0.2, 0.2, "#ffd23e", 0.45, 1.5, 3.3);
+      for (const sx of [-2, 2]) framedWindow(g, sx, 1.9, 3.02, 1, 1.2, trim);
+      wall(g, 1, 2.4, 1, "#b5533c", 2.3, 5.2, -1.5); studs(g, 1, 1, "#b5533c", 2.3, 7.6, -1.5);
       break;
     }
     case "shop": {
-      bx(g, 9, 4.6, 6.5, c || "#f6d3a2");
-      bx(g, 9.4, 0.5, 6.9, "#6b4b33", 0, 4.6, 0);
-      const win = bx(g, 5, 2, 0.2, "#a9e3ff", -1, 0.9, 3.3, mat("#a9e3ff", { roughness: 0.1 })); glowers.push(win);
-      bx(g, 1.4, 2.6, 0.2, "#6b3f1f", 3, 0, 3.3);
+      const acc = p.accent || "#e5392f";
+      wall(g, 9, 5, 6.5, c || "#ffb52e");
+      bx(g, 9.6, 0.6, 7, acc, 0, 5, 0); studs(g, 9, 7, acc, 0, 5.6, 0);
+      framedWindow(g, -1.2, 0.95, 3.3, 4.6, 1.9, "#ffffff");
+      bx(g, 1.9, 2.9, 0.3, "#ffffff", 3, 0, 3.25); bx(g, 1.4, 2.6, 0.3, acc, 3, 0, 3.38);
       for (let i = 0; i < 8; i++) {
-        const s = bx(g, 1.15, 0.25, 2, i % 2 ? "#ffffff" : (p.accent || "#e5483b"), -4 + i * 1.15 + 0.55, 3.2, 4.1);
+        const s = bx(g, 1.12, 0.3, 1.9, i % 2 ? "#ffffff" : acc, -4.6 + i * 1.15 + 0.55, 3.05, 4.1);
         s.rotation.x = 0.35;
       }
-      signBoard(g, p.label || "SHOP", 7, 1.3, 0, 4.15, 3.27);
+      bx(g, 7.6, 1.7, 0.4, "#ffffff", 0, 6, 2.9); signBoard(g, p.label || "SHOP", 7, 1.35, 0, 6.85, 3.13, "#ffffff", "#c81e17");
       break;
     }
     case "tower": case "building": case "school": {
       const tall = p.type === "tower";
       const W = p.type === "school" ? 14 : tall ? 7 : 9, H = tall ? 20 : p.type === "school" ? 7 : 8, D = 7;
-      bx(g, W, H, D, c || (tall ? "#8fa3bf" : p.type === "school" ? "#d9763c" : "#c9ccd6"));
-      bx(g, W + 0.4, 0.4, D + 0.4, "#555c6e", 0, H, 0);
+      const base = c || (tall ? "#2f7cf6" : p.type === "school" ? "#f0542d" : "#22b3a6");
+      wall(g, W, H, D, base);
+      bx(g, W + 0.5, 0.5, D + 0.5, "#ffffff", 0, H, 0); studs(g, W, D, "#ffffff", 0, H + 0.5, 0);
       const floors = Math.floor(H / 2.4), cols = Math.max(2, Math.floor(W / 2.4));
       for (let f = 0; f < floors; f++) for (let k = 0; k < cols; k++) {
         if (f === 0 && k === Math.floor(cols / 2)) continue;
         const wx = -W / 2 + (k + 0.5) * (W / cols);
-        const w = bx(g, 1.1, 1.2, 0.15, "#9fd8ff", wx, 0.8 + f * 2.4, D / 2 + 0.05, mat("#9fd8ff", { roughness: 0.1 })); glowers.push(w);
-        if (tall) { const w2 = bx(g, 0.15, 1.2, 1.1, "#9fd8ff", W / 2 + 0.05, 0.8 + f * 2.4, wx * D / W, mat("#9fd8ff", { roughness: 0.1 })); glowers.push(w2); }
+        framedWindow(g, wx, 0.9 + f * 2.4, D / 2, 1.05, 1.15, "#ffffff");
+        if (tall) { const w2 = bx(g, 0.15, 1.2, 1.1, "#9fd8ff", W / 2 + 0.05, 0.8 + f * 2.4, wx * D / W, mat("#9fd8ff", { roughness: 0.06 })); glowers.push(w2); }
       }
-      bx(g, 1.8, 2.6, 0.2, "#3d4352", 0, 0, D / 2 + 0.06);
+      bx(g, 1.8, 2.6, 0.3, "#3d4352", -W / 2 + (Math.floor(cols / 2) + 0.5) * (W / cols), 0, D / 2 + 0.06);
       if (p.type === "school") {
-        bx(g, 2.2, 2.4, 2.2, "#f2e2c4", 0, H, 0);
-        const r = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.6, 4), mat("#c2413a")); r.rotation.y = Math.PI / 4; r.position.y = H + 3.2; g.add(r);
+        wall(g, 2.2, 2.9, 2.2, "#ffd23e", 0, H, 0);
+        const r = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.6, 4), mat("#c2413a")); r.rotation.y = Math.PI / 4; r.position.y = H + 3.7; g.add(r);
       }
-      if (p.label) signBoard(g, p.label, W * 0.8, 1.4, 0, Math.min(H - 0.9, 3.4), D / 2 + 0.2);
+      if (p.label) signBoard(g, p.label, W * 0.8, 1.4, 0, Math.min(H - 0.9, 3.15), D / 2 + 0.5);
       break;
     }
     case "tree": {
-      bx(g, 1, 3, 1, "#7a4a24");
-      const leaf = c || "#3e9b3a";
-      const l1 = new THREE.Mesh(new THREE.SphereGeometry(2.3, 10, 8), mat(leaf, { flatShading: true })); l1.position.y = 4.4; l1.castShadow = true; g.add(l1);
-      const l2 = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), mat(shade(leaf, 0.05), { flatShading: true })); l2.position.set(0.9, 5.6, 0.4); l2.castShadow = true; g.add(l2);
+      cyl(g, 0.5, 0.6, 2.6, "#8a5527");
+      const leaf = c || "#2fae3c";
+      [[4, 2.4, 1.3], [4.6, 3.7, 1.3], [3, 5, 1.3]].forEach(([w, y, h], i, a) => {
+        const col = shade(leaf, i * 0.025 - 0.02);
+        bx(g, w, h, w, col, 0, y, 0).geometry = roundBox(w, h, w, 0.35);
+        const up = a[i + 1]; if (!up || up[0] < w) studs(g, w, w, col, 0, y + h, 0, up ? up[0] : 0, up ? up[0] : 0);
+      });
       break;
     }
     case "pine": {
-      bx(g, 0.9, 2, 0.9, "#6b4226");
-      const col = c || "#2c6e3f";
-      [[3, 3, 1.6], [2.3, 2.6, 3.5], [1.5, 2.2, 5.3]].forEach(([r, h, y], i) => {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), mat(shade(col, i * 0.03), { flatShading: true })); cone.position.y = y + h / 2; cone.castShadow = true; g.add(cone);
-      });
+      cyl(g, 0.45, 0.5, 1.6, "#7a4a24");
+      const col = c || "#1f8a47";
+      [5, 4, 3, 2, 1].forEach((w, i) => { const cc = shade(col, i * 0.02); bx(g, w, 1.25, w, cc, 0, 1.5 + i * 1.25, 0); studs(g, w, w, cc, 0, 2.75 + i * 1.25, 0, w - 1, w - 1); });
       break;
     }
     case "palm": {
@@ -396,7 +526,7 @@ function buildProp(p) {
     case "car": {
       const body = c || pick(["#e5483b", "#2f7cf6", "#f5c518", "#ffffff", "#39b54a"]);
       bx(g, 4.6, 1.2, 2.3, body, 0, 0.45, 0, mat(body, { roughness: 0.3 }));
-      bx(g, 2.6, 1.0, 2.1, shade(body, -0.05), -0.3, 1.65, 0);
+      bx(g, 2.6, 1.0, 2.1, shade(body, -0.05), -0.3, 1.65, 0); studs(g, 2, 2, body, -0.3, 2.65, 0); studs(g, 1, 2, body, 1.6, 1.65, 0);
       bx(g, 2.65, 0.75, 2.15, "#9fd8ff", -0.3, 1.75, 0, mat("#9fd8ff", { transparent: true, opacity: 0.85, roughness: 0.1 }));
       for (const [x, z] of [[-1.5, 1.15], [1.5, 1.15], [-1.5, -1.15], [1.5, -1.15]]) {
         const w = cyl(g, 0.55, 0.55, 0.5, "#222", x, 0, z, 12); w.rotation.x = Math.PI / 2; w.position.y = 0.55;
@@ -489,7 +619,7 @@ function buildProp(p) {
       break;
     }
     case "crate": {
-      bx(g, 2, 2, 2, c || "#b07a3e");
+      studs(g, 2, 2, c || "#b07a3e", 0, 2, 0); wall(g, 2, 2, 2, c || "#b07a3e");
       bx(g, 2.05, 0.3, 2.05, shade(c || "#b07a3e", -0.1), 0, 0.85, 0);
       break;
     }
@@ -507,7 +637,7 @@ function buildProp(p) {
       break;
     }
     case "castle": {
-      bx(g, 16, 7, 12, c || "#a7abb6");
+      wall(g, 16, 7, 12, c || "#a7abb6"); studs(g, 16, 10, c || "#a7abb6", 0, 7, 0);
       for (const [x, z] of [[-8, -6], [8, -6], [-8, 6], [8, 6]]) {
         cyl(g, 2, 2, 11, shade(c || "#a7abb6", -0.05), x, 0, z, 12);
         const r = new THREE.Mesh(new THREE.ConeGeometry(2.6, 3.4, 12), mat("#3d5ab8")); r.position.set(x, 12.7, z); r.castShadow = true; g.add(r);
@@ -568,7 +698,7 @@ function faceMaterial(skin, emo) {
     else { g.moveTo(cx - 26, 80); g.quadraticCurveTo(cx, 106, cx + 26, 80); g.stroke(); }
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 });
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.3, envMapIntensity: 0.75 });
   faceCache.set(key, m);
   return m;
 }
@@ -580,16 +710,16 @@ function buildCharMesh(spec) {
   const parts = {};
   const limb = (px, py, w, h, color) => {
     const piv = new THREE.Group(); piv.position.set(px, py, 0); body.add(piv);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1), mat(color)); m.position.y = -h / 2; m.castShadow = true; piv.add(m);
+    const m = new THREE.Mesh(roundBox(w - 0.03, h, 1, 0.13), mat(color)); m.position.y = -h / 2; m.castShadow = true; piv.add(m);
     return piv;
   };
   parts.lHip = limb(-0.5, 2, 1, 2, pants);
   parts.rHip = limb(0.5, 2, 1, 2, pants);
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 1), mat(shirt)); torso.position.y = 3; torso.castShadow = true; body.add(torso);
+  const torso = new THREE.Mesh(roundBox(2, 2, 1, 0.13), mat(shirt)); torso.position.y = 3; torso.castShadow = true; body.add(torso);
   parts.torso = torso;
   parts.lSh = limb(-1.5, 4, 1, 2, skin);
   parts.rSh = limb(1.5, 4, 1, 2, skin);
-  for (const sh of [parts.lSh, parts.rSh]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.9, 1.02), mat(shirt)); sl.position.y = -0.45; sh.add(sl); }
+  for (const sh of [parts.lSh, parts.rSh]) { const sl = new THREE.Mesh(roundBox(1.03, 1, 1.05, 0.13), mat(shirt)); sl.position.y = -0.45; sh.add(sl); }
   const headPiv = new THREE.Group(); headPiv.position.y = 4; body.add(headPiv);
   const sm = mat(skin);
   const head = new THREE.Mesh(HEAD_GEO, [faceMaterial(skin, spec.face || "happy"), sm, sm]);
@@ -598,6 +728,7 @@ function buildCharMesh(spec) {
   const capB = new THREE.Mesh(CAP_GEO, sm); capB.rotation.x = Math.PI; capB.position.y = 0.66 - 0.575; headPiv.add(capB);
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12), sm); neck.position.y = 0.05; headPiv.add(neck);
   parts.headPiv = headPiv; parts.head = head; parts.skin = skin;
+  if (!spec.hat || spec.hat === "none") cyl(headPiv, 0.33, 0.33, 0.2, skin, 0, 1.27, 0, 20);
   const hc = spec.hatColor;
   switch (spec.hat) {
     case "cap": cyl(headPiv, 0.68, 0.68, 0.42, hc || "#e5483b", 0, 1.02, 0, 24); bx(headPiv, 1.1, 0.1, 0.7, hc || "#e5483b", 0, 1.05, 0.85); break;
@@ -613,12 +744,12 @@ function buildCharMesh(spec) {
 /* =========================================================
    Environment
    ========================================================= */
-const GROUND = { grass: "#5aa846", sand: "#e2c47a", snow: "#eef3fa", asphalt: "#6b7079", dirt: "#8c6a46", lava: "#3a2420", stone: "#8f939c" };
+const GROUND = { grass: "#3fae3a", sand: "#eec65e", snow: "#eef3fa", asphalt: "#7c828d", dirt: "#8c6a46", lava: "#3a2420", stone: "#8f939c" };
 const SKY = {
-  day: { top: "#3d8eea", bot: "#bfe3ff", sun: 0xfff5e6, sunI: 2.6, hemiI: 1.5, fog: "#bfe3ff", sunPos: [40, 70, 30] },
-  sunset: { top: "#4b3f8f", bot: "#ff9f5a", sun: 0xffb27a, sunI: 2.2, hemiI: 1.0, fog: "#f0a070", sunPos: [70, 22, 10] },
-  night: { top: "#060a1f", bot: "#1d2a55", sun: 0x8ea8ff, sunI: 0.5, hemiI: 0.45, fog: "#1d2a55", sunPos: [-30, 60, 20] },
-  storm: { top: "#4c5260", bot: "#9aa2b0", sun: 0xdde3ee, sunI: 1.0, hemiI: 1.2, fog: "#9aa2b0", sunPos: [30, 70, 30] },
+  day: { top: "#1f86f2", bot: "#a5dcff", sun: 0xfff3dc, sunI: 3.0, hemiI: 0.7, fog: "#a5dcff", sunPos: [42, 62, 46] },
+  sunset: { top: "#4b3f8f", bot: "#ff9f5a", sun: 0xffb27a, sunI: 2.6, hemiI: 0.6, fog: "#f0a070", sunPos: [70, 22, 10] },
+  night: { top: "#060a1f", bot: "#1d2a55", sun: 0x8ea8ff, sunI: 0.7, hemiI: 0.4, fog: "#1d2a55", sunPos: [-30, 60, 20] },
+  storm: { top: "#4c5260", bot: "#9aa2b0", sun: 0xdde3ee, sunI: 1.2, hemiI: 0.8, fog: "#9aa2b0", sunPos: [30, 70, 30] },
 };
 let weather = null, stars = null, clouds = [];
 function skyTexture(top, bot) {
@@ -631,15 +762,15 @@ function skyTexture(top, bot) {
 /* =========================================================
    World build
    ========================================================= */
-let ents = {}, debris = [], blasts = [], smokes = [];
+let ents = {}, debris = [], blasts = [], smokes = [], sparks = [];
 let townCenter = new V3(), townRadius = 30;
 
-function disposeTree(o) { o.traverse(n => { if (n.geometry && n.geometry !== HEAD_GEO && n.geometry !== CAP_GEO) n.geometry.dispose(); }); }
+function disposeTree(o) { o.traverse(n => { if (n.geometry && n.geometry !== HEAD_GEO && n.geometry !== CAP_GEO && n.geometry !== STUD_GEO) n.geometry.dispose(); }); }
 function buildWorld(spec) {
   scene.remove(world); disposeTree(world);
   world = new THREE.Group(); scene.add(world);
   glowers.length = 0; flickers.length = 0; spinners.length = 0;
-  ents = {}; debris = []; blasts = []; clouds = []; smokes = [];
+  ents = {}; debris = []; blasts = []; clouds = []; smokes = []; sparks = [];
   clearBubbles();
   if (weather) { scene.remove(weather); weather = null; }
   if (stars) { scene.remove(stars); stars = null; }
@@ -648,15 +779,19 @@ function buildWorld(spec) {
   const sky = SKY[env.sky] || SKY.day;
   isNight = env.sky === "night";
   scene.background = skyTexture(sky.top, sky.bot);
+  scene.environment = skyEnvironment(env.sky, sky);
   scene.fog = new THREE.Fog(sky.fog, 90, 210);
-  sun.color.set(sky.sun); sun.intensity = sky.sunI; hemi.intensity = sky.hemiI;
+  sun.color.set(sky.sun); sun.intensity = sky.sunI; hemi.intensity = sky.hemiI; fill.intensity = isNight ? 0.35 : 0.9;
   hemi.color.set(isNight ? 0x8899ff : 0xdff0ff);
 
-  // Baseplate with a grid, like a fresh game place
+  // Studded baseplate: real studs around the town, painted ones out to the horizon
   const gCol = GROUND[env.ground] || GROUND.grass;
-  const tex = gridTexture(gCol); tex.repeat.set(100, 100);
-  const ground = new THREE.Mesh(new THREE.BoxGeometry(400, 1, 400), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: env.ground === "lava" ? 0x220800 : 0x000000 }));
+  const tex = studTexture(gCol); tex.repeat.set(400, 400);
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(400, 1, 400), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, envMapIntensity: 0.5, emissive: env.ground === "lava" ? 0x220800 : 0x000000 }));
   ground.position.y = -0.5; ground.receiveShadow = true; world.add(ground);
+  const plate = mat(gCol, { roughness: 0.38, envMapIntensity: 0.5 });
+  if (env.road) for (const z of [-20, 20]) studs(world, 96, 28, gCol, 0.5, -0.02, z, 0, 0, plate).castShadow = false;
+  else studs(world, 96, 68, gCol, 0.5, -0.02, 0.5, 0, 0, plate).castShadow = false;
   if (env.ground === "lava") {
     for (let i = 0; i < 14; i++) {
       const pool = new THREE.Mesh(new THREE.BoxGeometry(rand(4, 10), 0.1, rand(4, 10)), new THREE.MeshBasicMaterial({ color: "#ff5a1f" }));
@@ -664,7 +799,7 @@ function buildWorld(spec) {
     }
   }
   if (env.road) {
-    const road = new THREE.Mesh(new THREE.BoxGeometry(400, 0.1, 7), mat("#3c3f47", { roughness: 0.95 }));
+    const road = new THREE.Mesh(new THREE.BoxGeometry(400, 0.1, 7), mat("#4a4e58", { roughness: 0.55 }));
     road.position.y = 0.05; road.receiveShadow = true; world.add(road);
     for (let x = -196; x < 200; x += 6) { const l = new THREE.Mesh(new THREE.BoxGeometry(3, 0.12, 0.35), mat("#f5d33a")); l.position.set(x, 0.07, 0); world.add(l); }
     for (const z of [-4.5, 4.5]) { const s = new THREE.Mesh(new THREE.BoxGeometry(400, 0.4, 2), mat("#c9ccd3")); s.position.set(0, 0.2, z); s.receiveShadow = true; world.add(s); }
@@ -674,8 +809,8 @@ function buildWorld(spec) {
       const cg = new THREE.Group();
       const cc = env.sky === "storm" ? "#7d8492" : "#ffffff";
       const n = 3 + Math.floor(Math.random() * 3);
-      for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(rand(5, 9), rand(2, 3.5), rand(4, 7)), new THREE.MeshBasicMaterial({ color: cc, transparent: true, opacity: 0.9, fog: false })); m.position.set(k * 4 - n * 2, rand(-0.6, 0.6), rand(-1.5, 1.5)); cg.add(m); }
-      cg.position.set(rand(-120, 120), rand(42, 60), rand(-120, 120));
+      for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ color: cc, emissive: cc, emissiveIntensity: 0.3, roughness: 0.5, fog: false })); const mid = 1 - Math.abs(k / (n - 1) - 0.5); m.scale.set(3.4 + mid * 2.4, 2 + mid * 2.6, 3.4); m.position.set(k * 4 - n * 2, mid * 1.4, rand(-1, 1)); cg.add(m); }
+      cg.position.set(rand(-125, 125), rand(34, 56), (i % 2 ? 1 : -1) * rand(75, 130)); // kept off the town so overhead shots stay clear
       world.add(cg); clouds.push(cg);
     }
   } else {
@@ -705,7 +840,7 @@ function buildWorld(spec) {
     root.add(body);
     root.scale.setScalar(0.9);
     root.position.set(c.x, 0, c.z);
-    const tag = labelSprite(c.name, 0.75, { bg: null, stroke: "rgba(0,0,0,.85)", font: '700 46px Rubik, sans-serif' }); tag.position.y = 6.6; root.add(tag);
+    const tag = labelSprite(c.name, 0.75, { bg: null, stroke: "rgba(0,0,0,.85)", font: '700 46px Rubik, sans-serif' }); tag.position.y = 6.3; tag.visible = !/^t\d/.test(c.id); root.add(tag);
     world.add(root);
     const e = mkEnt("char", root, c, 5.2 * 0.9, 1.4);
     e.body = body; e.parts = parts; e.tag = tag; e.emo = c.face || "happy";
@@ -733,7 +868,8 @@ function buildWorld(spec) {
     e.yaw = e.obj.rotation.y;
   }
   sun.target.position.copy(townCenter); sun.position.copy(townCenter).add(new V3(...sky.sunPos));
-  renderPlayers(spec);
+  const ext = clamp(townRadius + 8, 30, 70);
+  Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix();
 }
 function mkEnt(kind, obj, spec, h, r) {
   return { kind, obj, spec, h, r, id: spec.id, act: "idle", t: 0, dest: null, scaleT: kind === "char" ? 0.9 : obj.scale.x, baseScale: kind === "char" ? 0.9 : obj.scale.x,
@@ -775,7 +911,7 @@ function startAction(e, act, toId) {
   if (act === "grow") e.scaleT = e.baseScale * 2.2;
   if (act === "shrink") e.scaleT = e.baseScale * 0.4;
   if (act === "vanish") e.scaleT = 0.001;
-  if (act === "appear") { e.obj.visible = true; e.scaleT = e.baseScale; burst(e.obj.position.clone().add(new V3(0, 2, 0)), "#ffffff", 0.5); }
+  if (act === "appear") { e.obj.visible = true; e.scaleT = e.baseScale; sparkle(e.obj.position.clone().add(new V3(0, 2, 0)), 20); }
   if (act === "fall") { e.fallen = true; e.flyH = 0; setFace(e, "shocked"); }
   if (act === "sit") e.sitting = true;
   if (act === "cry") setFace(e, "sad");
@@ -804,7 +940,20 @@ function explode(e, gentle) {
   const meshes = [];
   e.obj.traverse(n => { if (n.isMesh) meshes.push(n); if (n.isSprite) n.visible = false; });
   const c = e.obj.position.clone();
+  if (!gentle && e.kind === "prop") {
+    // swap the big wall blocks for loose bricks
+    const big = meshes.filter(m => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return !m.isInstancedMesh && (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z) > 18; });
+    big.forEach(m => { m.visible = false; });
+    const cols = big.length ? big.map(m => m.material.color) : [new THREE.Color("#e5392f")];
+    for (let i = 0; i < 46; i++) {
+      const b = new THREE.Group(); const color = "#" + pick(cols).getHexString();
+      bx(b, 2, 0.9, 1, color); studs(b, 2, 1, color, 0, 0.9, 0);
+      b.position.set(c.x + rand(-e.r, e.r) * 0.6, rand(0.5, e.h), c.z + rand(-e.r, e.r) * 0.6); b.rotation.set(rand(0, 3), rand(0, 3), 0); world.add(b);
+      debris.push({ m: b, v: new V3(rand(-15, 15), rand(8, 24), rand(-15, 15)), av: new V3(rand(-7, 7), rand(-7, 7), rand(-7, 7)), rest: 0 });
+    }
+  }
   for (const m of meshes) {
+    if (!m.visible) continue;
     world.attach(m);
     const out = m.position.clone().sub(c); out.y = 0; if (out.lengthSq() < 0.01) out.set(rand(-1, 1), 0, rand(-1, 1)); out.normalize();
     const k = gentle ? 0.25 : 1;
@@ -826,6 +975,14 @@ function burst(pos, color, size) {
     bits.push({ m: b, v: new V3().randomDirection().multiplyScalar(rand(8, 18) * size) });
   }
   blasts.push({ m, light, bits, t: 0, size });
+}
+function sparkle(pos, n = 14) {
+  const bits = [];
+  for (let i = 0; i < n; i++) {
+    const b = new THREE.Mesh(new THREE.OctahedronGeometry(rand(0.1, 0.22)), new THREE.MeshBasicMaterial({ color: pick(["#fff3b0", "#ffd23e", "#ffffff"]) }));
+    b.position.copy(pos); world.add(b); bits.push({ m: b, v: new V3().randomDirection().multiplyScalar(rand(4, 10)).add(new V3(0, 5, 0)) });
+  }
+  sparks.push({ bits, t: 0 });
 }
 function smoke(pos) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: "#dddddd", transparent: true, opacity: 0.8 }));
@@ -888,7 +1045,7 @@ function updateEnt(e, dt) {
       // anticipation crouch, launch, airtime, land
       if (!e.jumping) {
         e.crouch = Math.min(1, e.crouch + dt * 9);
-        if (e.crouch >= 1) { e.jumping = true; e.vy = JUMP_V; }
+        if (e.crouch >= 1) { e.jumping = true; e.vy = JUMP_V; sparkle(e.obj.position.clone().add(new V3(0, 0.4, 0)), 6); }
       } else {
         e.crouch = Math.max(0, e.crouch - dt * 12);
         e.vy -= GRAV * dt; e.jy += e.vy * dt;
@@ -952,28 +1109,21 @@ function updateEnt(e, dt) {
 }
 
 /* =========================================================
-   Bubble chat + chat log + player list
+   Speech bubbles
    ========================================================= */
-const bubbleLayer = $("#bubbles"), chatlog = $("#chatlog");
+const bubbleLayer = $("#bubbles");
 let bubbles = [];
-const NAME_COLORS = ["#ff6b6b", "#7fd3ff", "#ffd166", "#8ef0a0", "#d4a5ff", "#ffa66b"];
 function showBubble(e, text) {
   if (!e || e.exploded) return;
   removeBubble(e);
   const el = document.createElement("div"); el.className = "bubble"; el.textContent = text;
   bubbleLayer.appendChild(el);
   bubbles.push({ e, el });
-  const line = document.createElement("div");
-  const who = document.createElement("span"); who.className = "who";
-  const idx = Object.keys(ents).indexOf(e.id);
-  who.style.setProperty("--c", NAME_COLORS[Math.max(0, idx) % NAME_COLORS.length]);
-  who.textContent = "[" + (e.spec.name || "Player") + "]: ";
-  line.append(who, document.createTextNode(text));
-  chatlog.appendChild(line);
-  while (chatlog.children.length > 4) chatlog.firstChild.remove();
+  if (e.tag) { e.tagOn = e.tag.visible; e.tag.visible = false; }
 }
-function removeBubble(e) { bubbles = bubbles.filter(b => { if (b.e === e) { b.el.remove(); return false; } return true; }); }
-function clearBubbles() { bubbles.forEach(b => b.el.remove()); bubbles = []; }
+function dropBubble(b) { b.el.remove(); if (b.e.tag && !b.e.exploded) b.e.tag.visible = b.e.tagOn; }
+function removeBubble(e) { bubbles = bubbles.filter(b => { if (b.e === e) { dropBubble(b); return false; } return true; }); }
+function clearBubbles() { bubbles.forEach(dropBubble); bubbles = []; }
 function updateBubbles() {
   const w = phone.clientWidth, h = phone.clientHeight;
   for (const b of bubbles) {
@@ -986,22 +1136,62 @@ function updateBubbles() {
     if (vis) b.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px, ${(-p.y * 0.5 + 0.5) * h}px) translate(-50%,-100%)`;
   }
 }
-function renderPlayers(spec) {
-  const pl = $("#plist"); pl.textContent = "";
-  spec.characters.slice(0, 8).forEach(c => { const d = document.createElement("div"); d.className = "pr"; d.textContent = c.name; pl.appendChild(d); });
-}
 
 /* =========================================================
    Camera director
    ========================================================= */
-const cam = { pos: new V3(60, 45, 60), look: new V3(), shot: "showcase", focus: null, a: 0.7, beatT: 0, shake: 0, manual: null, cut: true };
+const cam = { pos: new V3(60, 45, 60), look: new V3(), shot: "showcase", focus: null, a: 0.7, beatT: 0, shake: 0, manual: null, cut: true, zoom: 0, whip: 0 };
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+function cutTo(kind) {
+  cam.cut = true;
+  if (calm.matches) return;
+  if (kind === "whip") {
+    cam.whip = 1; canvas.classList.add("whip");
+    setTimeout(() => canvas.classList.remove("whip"), 170);
+  } else { cam.zoom = 1; cam.shake = Math.max(cam.shake, 0.12); }
+}
 function focusPoint() {
   const e = cam.focus && ents[cam.focus];
   if (e && !e.exploded && e.obj.visible) return { p: e.obj.position.clone(), h: e.h * (e.obj.scale.x / e.baseScale), e };
   if (e && e.exploded) return { p: e.obj.position.clone(), h: 4, e: null };
   return { p: townCenter.clone(), h: 4, e: null };
 }
+// Is there a building between the camera and what it's looking at?
+function blocked(pos, look, skip) {
+  for (const e of Object.values(ents)) {
+    if (e === skip || e.exploded || !e.obj.visible || e.flyH > 1) continue;
+    const person = e.kind === "char", thin = person || ["lamp", "sign", "fence", "bench", "rock", "fountain", "pool", "campfire"].includes(e.spec.type);
+    const r = person ? 1.3 : thin ? 0.8 : e.r * (e.spec.type === "castle" ? 1.12 : 0.85) + 0.8, c = e.obj.position, h = e.h + 1.2;
+    for (let i = 0; i <= 14; i++) {
+      const k = i / 14; if (k > (person ? 0.75 : 0.9)) break; // sample from the camera toward the subject
+      const x = pos.x + (look.x - pos.x) * k, y = pos.y + (look.y - pos.y) * k, z = pos.z + (look.z - pos.z) * k;
+      if (y < h && Math.hypot(x - c.x, z - c.z) < r) return true;
+    }
+  }
+  return false;
+}
+// Angles and distances to try, best first: stay in front of the face, move closer before going round the back
+const SWING = [];
+for (const [turns, reach] of [[[0, 0.35, -0.35, -0.8, 0.6, -1.1], [1, 0.78, 0.6]], [[0.9, 1.35, -1.5, 1.9, -1.9, 2.5, -2.5, Math.PI], [1, 0.7]]]) for (const k of reach) for (const a of turns) SWING.push([a, k]);
 function desiredCam() {
+  const d = rawCam();
+  if (cam.custom || cam.manual || cam.shot === "showcase" || cam.shot === "aerial") return d;
+  const gone = cam.focus && ents[cam.focus]?.exploded;
+  if (gone && !cam.cut) return { pos: cam.pos.clone(), look: cam.look.clone() }; // hold the frame once the subject has flown off or blown up
+  const f = focusPoint();
+  const at = (sw, k) => {
+    const o = d.pos.clone().sub(f.p), c = Math.cos(sw), n = Math.sin(sw);
+    return new V3(f.p.x + (o.x * c + o.z * n) * k, f.p.y + o.y * (0.35 + 0.65 * k), f.p.z + (o.z * c - o.x * n) * k);
+  };
+  // on a cut, swing round to the first clear angle and hold it unless something gets in the way
+  const clear = ([a, k]) => !blocked(at(a, k), d.look, f.e);
+  if (cam.cut || !cam.swing) cam.swing = SWING[0];
+  if (!clear(cam.swing)) cam.swing = SWING.find(clear) || cam.swing;
+  let [a, k] = cam.swing, pos = at(a, k);
+  while (k > 0.35 && blocked(pos, d.look, f.e)) { k -= 0.1; pos = at(a, k); }
+  return { pos, look: d.look };
+}
+function rawCam() {
   const { p, h, e } = focusPoint();
   const T = cam.beatT;
   const pos = new V3(), look = new V3();
@@ -1012,17 +1202,17 @@ function desiredCam() {
     look.copy(townCenter).add(new V3(0, 3, 0));
     return { pos, look };
   }
-  const charA = e && e.kind === "char" ? e.obj.rotation.y : null;
+  const charA = e && e.kind === "char" ? e.obj.rotation.y : null, front = e && e.kind === "prop" ? e.obj.rotation.y + cam.a * 0.5 : cam.a;
   switch (cam.shot) {
     case "close": {
-      const a = charA != null ? charA + 0.4 : cam.a;
-      const dist = (charA != null ? 12 : 8 + h) * (1 - Math.min(0.15, T * 0.025));
+      const a = charA != null ? charA + 0.4 : front;
+      const dist = (charA != null ? 14 : 11 + h) * (1 - Math.min(0.15, T * 0.025));
       pos.set(Math.sin(a) * dist, h * 0.8 + 1.8, Math.cos(a) * dist).add(p);
       look.copy(p).add(new V3(0, h * 0.7, 0));
       break;
     }
     case "low": {
-      const a = charA != null ? charA + 0.5 : cam.a;
+      const a = charA != null ? charA + 0.5 : front;
       const dist = 7 + h * 0.8;
       // stays on the ground and tilts up, so a launch flies out of frame instead of dragging the camera along
       pos.set(Math.sin(a) * dist + p.x, 0.8, Math.cos(a) * dist + p.z);
@@ -1067,6 +1257,12 @@ function updateCamera(dt) {
   camera.position.copy(cam.pos);
   if (cam.shake > 0) { cam.shake = Math.max(0, cam.shake - dt); const s = cam.shake * 0.8; camera.position.add(new V3(rand(-s, s), rand(-s, s), rand(-s, s))); }
   camera.lookAt(cam.look);
+  fill.position.copy(cam.pos); fill.target.position.copy(cam.look);
+  // snap zoom: a cut lands slightly wide and punches in; whip: the frame swings in from the side
+  if (cam.whip > 0.001) { cam.whip *= Math.exp(-dt * 13); camera.rotateY(cam.whip * 0.9); } else cam.whip = 0;
+  cam.zoom = cam.zoom > 0.001 ? cam.zoom * Math.exp(-dt * 11) : 0;
+  const fov = 52 + cam.zoom * 16;
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 let drag = null;
 function ensureManual() {
@@ -1112,6 +1308,11 @@ function frame(now) {
   for (let i = smokes.length - 1; i >= 0; i--) {
     const s = smokes[i]; s.t += dt; s.m.position.y -= dt * 2; s.m.scale.setScalar(0.6 + s.t * 1.6); s.m.material.opacity = Math.max(0, 0.8 - s.t * 0.6);
     if (s.t > 1.4) { world.remove(s.m); s.m.geometry.dispose(); smokes.splice(i, 1); }
+  }
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i]; s.t += dt;
+    for (const b of s.bits) { b.v.y -= 14 * dt; b.m.position.addScaledVector(b.v, dt); b.m.rotation.y += dt * 9; b.m.scale.setScalar(Math.max(0.01, 1 - s.t / 0.9)); }
+    if (s.t > 0.9) { s.bits.forEach(b => { world.remove(b.m); b.m.geometry.dispose(); }); sparks.splice(i, 1); }
   }
   for (const f of flickers) f.scale.y = 0.85 + Math.sin(now * 0.02 + f.id) * 0.15;
   for (const s of spinners) { if (s.kind === "spin") s.mesh.rotation.z += dt * 2; else s.mesh.scale.y = 1 + Math.sin(now * 0.01) * 0.3; }
@@ -1274,9 +1475,9 @@ function quickStage(script, envText, notes) {
   for (const r of roles) if (new RegExp("\\b" + r + "\\b", "i").test(scriptNoQuotes) && names.length < 6 && !names.includes(r[0].toUpperCase() + r.slice(1))) names.push(r[0].toUpperCase() + r.slice(1));
   if (!names.length) names.push("Bob");
   const hats = { King: "crown", Queen: "crown", Baker: "chef", Chef: "chef", Police: "helmet", Cop: "helmet", Mayor: "tophat" };
-  const characters = names.map((n, i) => ({ id: "c" + (i + 1), name: n, shirt: SHIRTS[i % SHIRTS.length], pants: PANTS[i % PANTS.length], skin: i === 0 ? "#f5cd30" : pick(SKINS), hat: hats[n] || (i === 0 ? "none" : pick(["cap", "hair", "none"])), x: -8 + i * 5, z: 10 + (i % 2) * 3 }));
+  const characters = names.map((n, i) => ({ id: "c" + (i + 1), name: n, shirt: SHIRTS[i % SHIRTS.length], pants: PANTS[i % PANTS.length], skin: i === 0 ? "#f5cd30" : pick(SKINS), hat: hats[n] || (i === 0 ? "none" : pick(["cap", "hair", "none"])), x: -8 + i * 5, z: -0.5 + (i % 2) * 2.5 }));
   const crowd = /everyone|everybody|people|whole town|nobody|all the/i.test(script);
-  if (crowd) ["Guest", "Noob", "Player"].forEach((n, i) => characters.push({ id: "t" + i, name: n + Math.floor(rand(100, 999)), shirt: pick(SHIRTS), pants: pick(PANTS), skin: pick(SKINS), hat: pick(["none", "cap", "hair"]), x: -6 + i * 6 + rand(-1, 1), z: 16 + rand(-1, 2) }));
+  if (crowd) ["Guest", "Noob", "Player"].forEach((n, i) => characters.push({ id: "t" + i, name: n + Math.floor(rand(100, 999)), shirt: pick(SHIRTS), pants: pick(PANTS), skin: pick(SKINS), hat: pick(["none", "cap", "hair"]), x: -5 + i * 6 + rand(-1, 1), z: -3.2 + rand(-0.6, 0.6) }));
 
   const props = []; let pid = 0;
   const add = (type, x, z, extra = {}) => { const p = { id: "p" + (++pid), type, x, z, ...extra }; props.push(p); return p; };
@@ -1355,12 +1556,81 @@ let audioCtx = null;
 let voiceReady = null; // Promise<boolean>
 const voiceCache = new Map();
 const narrDot = $("#narrDot"), narrNote = $("#narrNote");
+const natBtn = $("#natBtn");
 function checkVoice() {
   voiceReady = fetch("api/status").then(r => r.ok ? r.json() : null).then(j => !!(j && j.voice)).catch(() => false);
   voiceReady.then(ok => {
-    narrDot.className = "dot " + (ok ? "ok" : "warn");
-    if (!ok) narrNote.textContent = "Narrator voice isn’t connected here, so a stand-in voice reads the lines.";
+    if (ok) { narrDot.className = "dot ok"; return; }
+    paintNarrator();
+    let want = false; try { want = localStorage.getItem("itt-natural") === "on"; } catch {}
+    if (want) loadNatural();
   });
+}
+function paintNarrator() {
+  if (natural.state === "ready") {
+    $("#narrName").textContent = "Narrator: Michael"; narrNote.textContent = "Natural AI voice, running on this device.";
+    narrDot.className = "dot ok"; natBtn.hidden = true; return;
+  }
+  narrDot.className = "dot warn";
+  $("#narrName").textContent = "Narrator: built-in voice";
+  natBtn.hidden = !naturalOk;
+  natBtn.disabled = natural.state === "loading";
+  if (natural.state === "loading") { natBtn.textContent = natural.pct ? natural.pct + "%" : "Loading…"; narrNote.textContent = "Downloading the natural voice. You can keep working."; }
+  else {
+    natBtn.textContent = natural.state === "failed" ? "Try again" : "Get natural voice";
+    narrNote.textContent = natural.state === "failed" ? "The natural voice didn’t load. Check your connection and try again." : naturalOk ? "Your device’s own voice. The natural one is free: a one-time download of about 90 MB." : "Your device’s own voice reads the lines here.";
+  }
+}
+/* Natural voice without any API key: the open Kokoro model, run in a worker in the browser. Lines are made one at a time. */
+const naturalOk = typeof Worker === "function" && typeof WebAssembly === "object" && !window.claude?.use;
+const natural = { state: "off", pct: 0, worker: null, jobs: new Map(), id: 0 };
+function loadNatural() {
+  if (!naturalOk || natural.state === "loading" || natural.state === "ready") return;
+  natural.state = "loading"; natural.pct = 0; paintNarrator();
+  const code = `
+    import { KokoroTTS } from "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js";
+    let tts, chain = Promise.resolve();
+    try {
+      tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "wasm",
+        progress_callback: p => { if (p.status === "progress" && /onnx$/.test(p.file || "")) postMessage({ pct: Math.round(p.progress) }); } });
+      postMessage({ ready: true });
+    } catch (e) { postMessage({ failed: String(e) }); }
+    onmessage = ({ data }) => { chain = chain.then(async () => {
+      try { const a = await tts.generate(data.text, { voice: "am_michael", speed: 1.15 }); postMessage({ id: data.id, audio: a.audio, rate: a.sampling_rate }, [a.audio.buffer]); }
+      catch (e) { postMessage({ id: data.id, error: String(e) }); }
+    }); };`;
+  const fail = () => {
+    natural.state = "failed"; natural.worker?.terminate(); natural.worker = null;
+    natural.jobs.forEach(r => r(null)); natural.jobs.clear(); paintNarrator();
+  };
+  let w;
+  try { w = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })), { type: "module" }); } catch { return fail(); }
+  natural.worker = w;
+  w.onerror = fail;
+  w.onmessage = ({ data: d }) => {
+    if (d.failed) { console.warn("natural voice:", d.failed); fail(); }
+    else if (d.ready) { natural.state = "ready"; voiceCache.clear(); paintNarrator(); if (!playing) prerecord(); try { localStorage.setItem("itt-natural", "on"); } catch {} }
+    else if (d.pct != null) { if (d.pct !== natural.pct) { natural.pct = d.pct; paintNarrator(); } }
+    else { const r = natural.jobs.get(d.id); natural.jobs.delete(d.id); r && r(d.error ? null : d); }
+  };
+}
+natBtn.addEventListener("click", loadNatural);
+async function naturalLine(text) {
+  const d = await new Promise(r => { const id = ++natural.id; natural.jobs.set(id, r); natural.worker.postMessage({ id, text: text.replace(/["“”]/g, "") }); });
+  if (!d) return null;
+  // trim the silence at both ends so cuts stay tight
+  let a = 0, b = d.audio.length - 1;
+  while (a < b && Math.abs(d.audio[a]) < 0.012) a++;
+  while (b > a && Math.abs(d.audio[b]) < 0.012) b--;
+  const pad = Math.round(d.rate * 0.03); a = Math.max(0, a - pad); b = Math.min(d.audio.length, b + pad);
+  const pcm = d.audio.subarray(a, b);
+  unlockAudio();
+  const buf = audioCtx.createBuffer(1, pcm.length, d.rate); buf.copyToChannel(pcm, 0);
+  // no timestamps from this model: share the time out by word length, with a beat for punctuation
+  const words = text.split(/\s+/), wt = words.map(w => 1.6 + w.replace(/\W/g, "").length + (/[,;:]["”']?$/.test(w) ? 2.5 : /[.!?]["”']?$/.test(w) ? 4 : 0));
+  wt[wt.length - 1] = 1.6 + words[words.length - 1].length;
+  const sum = wt.reduce((x, y) => x + y, 0); let acc = 0;
+  return { buf, starts: wt.map(x => { const at = acc / sum * buf.duration; acc += x; return at; }) };
 }
 function unlockAudio() {
   try {
@@ -1371,7 +1641,7 @@ function unlockAudio() {
 function fetchVoice(text) {
   if (voiceCache.has(text)) return voiceCache.get(text);
   const p = voiceReady.then(ok => {
-    if (!ok) return null;
+    if (!ok) return natural.state === "ready" ? naturalLine(text) : null;
     return fetch("api/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) })
       .then(r => r.ok ? r.json() : null)
       .then(async j => {
@@ -1413,12 +1683,12 @@ function playBuffer(v, onWord, token) {
   });
 }
 const synth = window.speechSynthesis || null;
-const PREFERRED = ["Daniel", "Google UK English Male", "Aaron", "Arthur", "Alex", "Microsoft Guy", "Microsoft Davis", "Microsoft Andrew", "Evan", "Tom", "Rishi", "Fred"];
+const NOVELTY = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Eddy|Flo\b|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley/i;
 function backupVoice() {
   if (!synth) return null;
-  const vs = synth.getVoices().filter(v => /^en/i.test(v.lang));
-  for (const n of PREFERRED) { const v = vs.find(x => x.name.includes(n)); if (v) return v; }
-  return vs[0] || null;
+  const score = v => (/natural|neural/i.test(v.name) ? 60 : 0) + (/premium/i.test(v.name) ? 55 : 0) + (/enhanced/i.test(v.name) ? 45 : 0) + (/online|siri/i.test(v.name) ? 30 : 0)
+    + (/^Google (US|UK English Male)/i.test(v.name) ? 25 : 0) + (/Evan|Nathan|Tom|Aaron|Andrew|Brian|Guy|Davis|Christopher|Daniel|Alex|Arthur|Oliver/i.test(v.name) ? 15 : 0) + (/en[-_]US/i.test(v.lang) ? 4 : 0);
+  return synth.getVoices().filter(v => /^en/i.test(v.lang) && !NOVELTY.test(v.name)).sort((a, b) => score(b) - score(a))[0] || null;
 }
 function estDur(text) { return text.split(/\s+/).reduce((s, w) => s + 0.17 + w.length * 0.048, 0.4) / 1.1; }
 function timerWords(text, onWord, token) {
@@ -1435,14 +1705,14 @@ function timerWords(text, onWord, token) {
   tick();
   return () => { stop = true; };
 }
-async function speakLine(text, onWord, token) {
-  const v = await fetchVoice(text);
+async function speakLine(text, onWord, token, clip) {
+  const v = await (clip || fetchVoice(text));
   if (token !== playToken) return;
   if (v) return playBuffer(v, onWord, token);
   if (synth && backupVoice()) {
     return new Promise(resolve => {
       const u = new SpeechSynthesisUtterance(text);
-      u.voice = backupVoice(); u.rate = 1.1; u.pitch = 0.8;
+      u.voice = backupVoice(); u.rate = 1.12; u.pitch = 1;
       let gotBoundary = false, stopTimer = null, done = false;
       const starts = []; { let k = 0; for (const w of text.split(/\s+/)) { const at = text.indexOf(w, k); starts.push(at); k = at + w.length; } }
       const fin = () => { if (done) return; done = true; stopTimer && stopTimer(); clearTimeout(safety); resolve(); };
@@ -1463,22 +1733,112 @@ function stopVoice() {
 }
 
 /* =========================================================
+   Music and sound effects, all synthesized
+   ========================================================= */
+let bus = null, musicGain = null, musicTimer = null, musicOn = true, noiseBuf = null;
+try { musicOn = localStorage.getItem("itt-music") !== "off"; } catch {}
+function openBus() {
+  closeBus(0);
+  if (!audioCtx) return;
+  bus = audioCtx.createGain(); bus.gain.value = 0.85; bus.connect(audioCtx.destination);
+  musicGain = audioCtx.createGain(); musicGain.gain.value = musicOn ? 1 : 0; musicGain.connect(bus);
+}
+function closeBus(fade = 0.08) {
+  clearInterval(musicTimer); musicTimer = null;
+  if (!bus) return;
+  const b = bus; bus = null; musicGain = null;
+  try { b.gain.setTargetAtTime(0, audioCtx.currentTime, Math.max(0.01, fade)); } catch {}
+  setTimeout(() => b.disconnect(), fade * 5000 + 60);
+}
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+function tone(out, t, freq, { type = "sine", dur = 0.3, vol = 0.1, to = null, attack = 0.004 } = {}) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(out, t, { dur = 0.2, vol = 0.1, from = 1000, to = from, q = 1, type = "bandpass" } = {}) {
+  if (!noiseBuf) { noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const n = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+  n.buffer = noiseBuf; n.loop = true; f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + dur + 0.02);
+}
+const marimba = (t, n, v) => { tone(musicGain, t, midi(n), { dur: 0.32, vol: v }); tone(musicGain, t, midi(n) * 3.93, { dur: 0.07, vol: v * 0.3 }); };
+const pluck = (t, n, v) => tone(musicGain, t, midi(n), { type: "triangle", dur: 0.16, vol: v });
+function startMusic() {
+  if (!bus) return;
+  const step = 0.25; // eighth notes at 120 BPM
+  const bars = [[48, 60, 64, 67], [45, 57, 60, 64], [41, 57, 60, 65], [43, 59, 62, 67]];
+  const tune = [[2, -1, 3, -1, 2, 1, -1, 2], [3, -1, 2, -1, 1, -1, 2, -1], [2, 2, -1, 3, -1, 2, 1, -1], [3, -1, 1, 2, -1, 3, -1, -1]];
+  let n = 0, next = audioCtx.currentTime + 0.05;
+  const fill = () => {
+    if (!musicGain) return;
+    while (next < audioCtx.currentTime + 0.4) {
+      const bar = Math.floor(n / 8) % 4, k = n % 8, ch = bars[bar];
+      if (k % 4 === 0) pluck(next, ch[0], 0.11); else if (k % 4 === 2) pluck(next, ch[0] + 7, 0.07);
+      if (k % 2) { pluck(next, ch[1], 0.03); pluck(next, ch[2], 0.03); noise(musicGain, next, { dur: 0.04, vol: 0.012, from: 7000, type: "highpass" }); }
+      const m = tune[bar][k]; if (m > 0) marimba(next + (k % 2 ? 0.02 : 0), ch[m] + 12, 0.05);
+      n++; next += step;
+    }
+  };
+  fill(); musicTimer = setInterval(fill, 120);
+}
+function endSting() {
+  clearInterval(musicTimer); musicTimer = null;
+  if (!musicGain) return;
+  const t = audioCtx.currentTime + 0.45;
+  [[0, 67], [0.16, 66], [0.32, 65], [0.48, 64]].forEach(([d, n]) => pluck(t + d, n, 0.09));
+  [48, 60, 64, 72].forEach(n => marimba(t + 0.85, n, 0.08));
+}
+function sfx(name) {
+  if (!bus) return;
+  const t = audioCtx.currentTime + 0.005;
+  switch (name) {
+    case "whoosh": noise(bus, t, { dur: 0.26, vol: 0.13, from: 500, to: 3200, q: 1.2 }); break;
+    case "pop": tone(bus, t, 420, { dur: 0.09, vol: 0.14, to: 1100 }); break;
+    case "boing": tone(bus, t, 190, { type: "triangle", dur: 0.28, vol: 0.13, to: 620 }); break;
+    case "bell": [76, 80, 83, 88].forEach((n, i) => tone(bus, t + i * 0.07, midi(n), { dur: 0.5, vol: 0.05 })); break;
+    case "boom": tone(bus, t, 130, { dur: 0.7, vol: 0.5, to: 32 }); noise(bus, t, { dur: 0.6, vol: 0.3, from: 900, to: 90, q: 0.5, type: "lowpass" }); break;
+    case "rocket": noise(bus, t, { dur: 1.6, vol: 0.2, from: 300, to: 2400, q: 0.7 }); break;
+    case "scratch": noise(bus, t, { dur: 0.11, vol: 0.2, from: 700, to: 3600, q: 4 }); noise(bus, t + 0.12, { dur: 0.16, vol: 0.2, from: 3400, to: 420, q: 4 }); break;
+    case "thud": tone(bus, t, 150, { dur: 0.18, vol: 0.3, to: 50 }); break;
+  }
+}
+const ACT_SFX = { jump: "boing", bounce: "boing", explode: "boom", launch: "rocket", die: "thud", fall: "thud", refuse: "scratch", appear: "bell", grow: "bell", vanish: "pop", shrink: "pop" };
+const musicBtn = $("#musicBtn");
+function paintMusic() { musicBtn.textContent = musicOn ? "Music on" : "Music off"; musicBtn.setAttribute("aria-pressed", String(musicOn)); }
+musicBtn.addEventListener("click", () => {
+  musicOn = !musicOn; paintMusic();
+  if (musicGain) musicGain.gain.setTargetAtTime(musicOn ? 1 : 0, audioCtx.currentTime, 0.03);
+  try { localStorage.setItem("itt-music", musicOn ? "on" : "off"); } catch {}
+});
+paintMusic();
+
+/* =========================================================
    Captions
    ========================================================= */
 const capEl = $("#caption");
 function showCaption(line) {
   const words = line.split(/\s+/);
-  const chunks = []; let cur = [];
-  words.forEach((w, i) => { cur.push(i); if (cur.length >= 4 || /[.,!?;:]["”']?$/.test(w)) { chunks.push(cur); cur = []; } });
-  if (cur.length) chunks.push(cur);
+  // the key word of each phrase (its longest) goes yellow
+  const hot = new Set(); let st = 0;
+  words.forEach((w, i) => {
+    if (i === words.length - 1 || /[.,!?;:]["”']?$/.test(w)) {
+      let best = st; for (let k = st; k <= i; k++) if (words[k].length > words[best].length) best = k;
+      if (words[best].length > 3) hot.add(best); st = i + 1;
+    }
+  });
   let shown = -1;
   return idx => {
-    const ci = chunks.findIndex(c => c.includes(idx));
-    if (ci !== shown) {
-      shown = ci; capEl.textContent = "";
-      for (const k of chunks[ci] || []) { const s = document.createElement("span"); s.className = "w"; s.dataset.i = k; s.textContent = words[k]; capEl.appendChild(s); }
-    }
-    for (const s of capEl.children) s.classList.toggle("on", +s.dataset.i === idx);
+    if (idx === shown) return;
+    shown = idx; capEl.textContent = "";
+    const t = (words[idx] || "").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}!?]+$/gu, "");
+    if (!t) return;
+    const s = document.createElement("span"); s.className = "w" + (hot.has(idx) ? " hot" : ""); s.textContent = t;
+    if (t.length > 8) s.style.fontSize = Math.max(0.5, 8.5 / t.length) + "em";
+    capEl.appendChild(s);
   };
 }
 
@@ -1521,22 +1881,35 @@ async function play(from = 0) {
   unlockAudio();
   stopVoice();
   const my = ++playToken;
+  closeBus();
   buildWorld(spec);
-  chatlog.textContent = "";
   playing = true; cam.manual = null;
-  overlay.hidden = true;
+  overlay.hidden = true; capEl.textContent = "";
   $("#playBtn").textContent = "Replay";
-  for (let i = from; i < spec.beats.length; i++) fetchVoice(spec.beats[i].line); // preload the narration
+  // record the whole narration before rolling, so no cut waits on a line
+  const lines = spec.beats.slice(from).map(b => fetchVoice(b.line));
+  await voiceReady;
+  if (my !== playToken) return;
+  if (natural.state === "ready") {
+    let n = 0; const note = t => { const el = document.createElement("span"); el.style.fontSize = ".42em"; el.textContent = t; capEl.replaceChildren(el); };
+    const slow = setTimeout(() => my === playToken && note("Recording voice…"), 250);
+    for (const l of lines) { await l; if (my !== playToken) { clearTimeout(slow); return; } n++; if (capEl.firstChild) note(`Recording voice ${n}/${lines.length}`); }
+    clearTimeout(slow); capEl.textContent = "";
+  } else await Promise.race([lines[0], wait(6000)]);
+  if (my !== playToken) return;
+  openBus(); startMusic();
   for (let i = 0; i < from; i++) applyBeatInstant(spec.beats[i]);
   for (let i = from; i < spec.beats.length; i++) {
     if (my !== playToken) return;
-    await runBeat(i, my);
+    await runBeat(i, my, lines[i - from]);
   }
   if (my !== playToken) return;
   capEl.textContent = "";
   markBeat(-1); [...dotsEl.children].forEach(d => d.classList.add("done"));
-  await wait(900);
+  endSting();
+  await wait(1900);
   if (my !== playToken) return;
+  closeBus(0.3);
   playing = false; clearBubbles();
   cam.shot = "showcase"; cam.focus = null;
   $("#olText").textContent = "Watch again";
@@ -1553,30 +1926,34 @@ function applyBeatInstant(b) {
     if (a.do === "vanish") e.obj.visible = false;
   }
 }
-async function runBeat(i, my) {
+async function runBeat(i, my, clip) {
   const b = spec.beats[i];
   markBeat(i);
   clearBubbles();
   for (const [id, f] of Object.entries(b.faces || {})) setFace(ents[id], f);
   const prevShot = cam.shot, prevFocus = cam.focus;
   cam.shot = b.shot; cam.focus = b.focus; cam.beatT = 0;
-  if (prevShot !== b.shot || prevFocus !== b.focus || i === 0) { cam.cut = true; cam.a = rand(-0.9, 0.9); }
+  if (prevShot !== b.shot || prevFocus !== b.focus || i === 0) { cam.a = rand(-0.9, 0.9);
+    // someone walking to a building: film from the street side so the door stays in view
+    const trip = b.actions.find(a => (a.do === "walk" || a.do === "run") && a.to && ents[a.to]?.kind === "prop");
+    if (trip) cam.a = ents[trip.to].obj.rotation.y + (Math.random() < 0.5 ? -0.55 : 0.55);
+    const whip = i > 0 && i === spec.beats.length - 1; cutTo(whip ? "whip" : "zoom"); sfx("whoosh"); }
   // listeners turn toward whoever is speaking
   for (const c of b.chat) {
     const sp = ents[c.who]; if (!sp) continue;
-    setTimeout(() => { if (my === playToken) showBubble(sp, c.text); }, 200);
+    setTimeout(() => { if (my === playToken) { showBubble(sp, c.text); sfx("pop"); } }, 200);
     for (const e of Object.values(ents)) if (e.kind === "char" && e !== sp && !e.exploded && e.obj.position.distanceTo(sp.obj.position) < 18 && !b.actions.some(a => a.who === e.id)) e.faceTarget = sp;
   }
-  b.actions.forEach((a, k) => setTimeout(() => { if (my === playToken) startAction(ents[a.who], a.do, a.to); }, 280 + k * 140 + (a.do === "jump" ? rand(0, 160) : 0)));
+  b.actions.forEach((a, k) => setTimeout(() => { if (my !== playToken) return; startAction(ents[a.who], a.do, a.to); if (ACT_SFX[a.do] && b.actions.findIndex(x => x.do === a.do) === k) sfx(ACT_SFX[a.do]); }, 280 + k * 140 + (a.do === "jump" ? rand(0, 160) : 0)));
   const cap = showCaption(b.line);
   const moving = b.actions.some(a => a.do === "walk" || a.do === "run");
-  await Promise.all([speakLine(b.line, cap, my), wait(moving ? 2600 : 1600)]);
+  await Promise.all([speakLine(b.line, cap, my, clip), wait(moving ? 2200 : 1300)]);
   if (my !== playToken) return;
-  await wait(200);
+  await wait(80);
 }
 function stop() {
-  playToken++; stopVoice(); playing = false;
-  capEl.textContent = ""; markBeat(-1); chatlog.textContent = "";
+  playToken++; stopVoice(); closeBus(); playing = false;
+  capEl.textContent = ""; markBeat(-1);
   if (spec) buildWorld(spec);
   cam.shot = "showcase"; cam.focus = null; cam.cut = true;
   $("#olText").textContent = "Tap to play";
@@ -1605,11 +1982,14 @@ try { const d = JSON.parse(localStorage.getItem("itt-draft-2") || "null"); if (d
 function saveDraft() { try { localStorage.setItem("itt-draft-2", JSON.stringify({ script: scriptEl.value, env: $("#env").value, notes: $("#notes").value })); } catch {} }
 ["#script", "#env", "#notes"].forEach(s => $(s).addEventListener("input", saveDraft));
 
-function useSpec(s, source) { spec = s; renderBeats(); $("#srcTag").textContent = source ? "· " + source : ""; }
+// With the natural voice, start recording as soon as there is a script
+function prerecord() { if (spec && natural.state === "ready") spec.beats.forEach(b => fetchVoice(b.line)); }
+function useSpec(s, source) { spec = s; renderBeats(); prerecord(); $("#srcTag").textContent = source ? "· " + source : ""; }
 $("#quickBtn").addEventListener("click", () => {
   const s = quickStage(getScript(), $("#env").value, $("#notes").value);
   useSpec(s, "quick build");
-  setStatus("Quick build done: " + s.beats.length + " shots. Press play to watch.");
+  const kept = saveVideo(s, "quick build");
+  setStatus("Quick build done: " + s.beats.length + " shots." + (kept ? " Saved to My videos." : ""));
   play(0);
 });
 
@@ -1649,6 +2029,7 @@ makeBtn.addEventListener("click", async () => {
     const s = normalize(data);
     if (!s) throw { code: "invalid_json" };
     useSpec(s, "AI directed");
+    saveVideo(s, "AI directed");
     setStatus(`Built “${s.title}”: ${s.props.length} props, ${s.characters.length} characters, ${s.beats.length} shots.`);
     play(0);
   } catch (e) {
@@ -1663,7 +2044,7 @@ makeBtn.addEventListener("click", async () => {
         refused: "The AI wouldn’t stage that script. Try rewording it. Quick build used for now.",
         invalid_json: "The AI’s plan came back garbled. Quick build used; press Build again to retry.",
       }[code] || "Couldn’t reach the AI director. Quick build used; press Build to try again.";
-      const s = quickStage(script, envText, notes); useSpec(s, "quick build");
+      const s = quickStage(script, envText, notes); useSpec(s, "quick build"); saveVideo(s, "quick build");
       setStatus(msg); play(0);
     }
   } finally {
@@ -1671,6 +2052,80 @@ makeBtn.addEventListener("click", async () => {
   }
 });
 cancelBtn.addEventListener("click", () => aiCtl && aiCtl.abort());
+
+/* =========================================================
+   My videos: every build is kept in this browser
+   ========================================================= */
+const VKEY = "itt-videos", VMAX = 30;
+const gallery = $("#gallery");
+let videos = [];
+try { const v = JSON.parse(localStorage.getItem(VKEY) || "[]"); if (Array.isArray(v)) videos = v.filter(x => x && x.spec && Array.isArray(x.spec.beats)); } catch {}
+function storeVideos() {
+  let ok = false;
+  while (!ok) {
+    try { localStorage.setItem(VKEY, JSON.stringify(videos)); ok = true; }
+    catch { if (videos.length < 2) break; videos.pop(); } // storage full: let the oldest go
+  }
+  $("#vidCount").textContent = videos.length;
+  return ok;
+}
+// Pose the scene and grab one frame for the card
+function snapThumb(s) {
+  buildWorld(s);
+  const b = s.beats.find(x => x.focus && ents[x.focus]?.kind === "char");
+  const keep = { shot: cam.shot, focus: cam.focus, a: cam.a, manual: cam.manual };
+  cam.manual = null; cam.shot = b ? "close" : "wide"; cam.focus = b ? b.focus : null; cam.beatT = 0; cam.cut = true;
+  if (b) { ents[b.focus].obj.visible = true; ents[b.focus].obj.scale.setScalar(ents[b.focus].baseScale); }
+  const d = desiredCam(); camera.position.copy(d.pos); camera.lookAt(d.look);
+  renderer.render(scene, camera);
+  const c = document.createElement("canvas"); c.width = 216; c.height = 384;
+  c.getContext("2d").drawImage(canvas, 0, 0, 216, 384);
+  Object.assign(cam, keep);
+  return c.toDataURL("image/jpeg", 0.72);
+}
+function saveVideo(s, source) {
+  let thumb = ""; try { thumb = snapThumb(s); } catch (e) { console.warn("thumbnail", e); }
+  videos.unshift({ id: Date.now().toString(36) + Math.floor(rand(0, 1296)).toString(36), at: Date.now(), source, thumb, spec: s, script: scriptEl.value, env: $("#env").value, notes: $("#notes").value });
+  videos.length = Math.min(videos.length, VMAX);
+  return storeVideos();
+}
+function videoTitle(v) {
+  if (v.spec.title && !/^in this town$/i.test(v.spec.title)) return v.spec.title;
+  return v.spec.beats[0].line.replace(/^\W*in this town,?\s*/i, "").replace(/^./, c => c.toUpperCase());
+}
+function renderGallery() {
+  const grid = $("#galGrid"); grid.textContent = "";
+  $("#galEmpty").hidden = videos.length > 0; grid.hidden = !videos.length;
+  for (const v of videos) {
+    const title = videoTitle(v);
+    const card = document.createElement("div"); card.className = "vcard";
+    const th = document.createElement("button"); th.className = "thumb"; th.setAttribute("aria-label", "Play " + title);
+    if (v.thumb) { const im = document.createElement("img"); im.src = v.thumb; im.alt = ""; th.appendChild(im); }
+    const pl = document.createElement("span"); pl.className = "pl"; pl.innerHTML = '<svg viewBox="0 0 24 24" fill="#0b0d14"><path d="M6 4l15 8-15 8z"/></svg>'; th.appendChild(pl);
+    th.addEventListener("click", () => { loadVideo(v); play(0); phone.scrollIntoView({ block: "center" }); });
+    const t = document.createElement("div"); t.className = "t"; t.textContent = title;
+    const m = document.createElement("div"); m.className = "m"; m.textContent = new Date(v.at).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + v.spec.beats.length + (v.spec.beats.length === 1 ? " shot" : " shots");
+    const row = document.createElement("div"); row.className = "acts2";
+    const rx = document.createElement("button"); rx.className = "remix"; rx.textContent = "Remix"; rx.title = "Open this script in the editor and change it";
+    rx.addEventListener("click", () => { loadVideo(v); stop(); setStatus("Loaded. Change the script, then build a new version."); scriptEl.focus(); });
+    const del = document.createElement("button"); del.className = "del"; del.textContent = "Delete";
+    del.addEventListener("click", () => {
+      if (!del.classList.contains("sure")) { del.classList.add("sure"); del.textContent = "Sure?"; setTimeout(() => { del.classList.remove("sure"); del.textContent = "Delete"; }, 2500); return; }
+      videos = videos.filter(x => x !== v); storeVideos(); renderGallery();
+    });
+    row.append(rx, del); card.append(th, t, m, row); grid.appendChild(card);
+  }
+}
+function loadVideo(v) {
+  gallery.close();
+  scriptEl.value = v.script || v.spec.beats.map(b => b.line).join(" "); $("#env").value = v.env || ""; $("#notes").value = v.notes || "";
+  checkScript(); saveDraft(); useSpec(v.spec, v.source);
+  setStatus("Playing “" + videoTitle(v) + "”.");
+}
+$("#vidsBtn").addEventListener("click", () => { if (playing) stop(); renderGallery(); gallery.showModal(); });
+$("#galClose").addEventListener("click", () => gallery.close());
+gallery.addEventListener("click", ev => { if (ev.target === gallery) gallery.close(); });
+$("#vidCount").textContent = videos.length;
 
 /* Boot with the example scene */
 checkVoice();
@@ -1684,6 +2139,7 @@ window.__itt.play = play;
 window.__itt.setShot = (shot, focus) => { cam.shot = shot; cam.focus = focus; cam.cut = true; cam.beatT = 0; };
 window.__itt.ents = () => ents;
 window.__itt.cam = cam;
+window.__itt.fetchVoice = fetchVoice;
 window.__itt.showBubble = (id, text) => showBubble(ents[id], text);
 window.__itt.startAction = (id, act, to) => startAction(ents[id], act, to);
 })();
