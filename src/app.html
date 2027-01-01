@@ -449,14 +449,16 @@ function signBoard(parent, text, w, h, x, y, z, bg = "#fff7d6", fg = "#2b1d0e") 
 const glowers = [], flickers = [], spinners = [];
 let isNight = false;
 // Footprint radius and height in world units. People are about 5 tall, so doors are 6 and rooms are 8 or more.
-const PROP_R = { house: 10, shop: 12, tower: 10, tree: 3.6, pine: 4, car: 4.6, lamp: 1.2, rock: 2.4, fence: 4.5, fountain: 5.6, sign: 2.6, bench: 2.4, cactus: 2.2, snowman: 1.8, campfire: 2, tent: 6, well: 3.8, statue: 2.8, crate: 1.5, portal: 4, castle: 19, volcano: 18, school: 15.5, building: 12, palm: 3.4, pool: 8, rocket: 4.6 };
-const PROP_H = { house: 16, shop: 13, tower: 29, tree: 9.6, pine: 12, car: 4.6, lamp: 9, rock: 2.6, fence: 2.4, fountain: 5, sign: 6.2, bench: 2.4, cactus: 6, snowman: 6.6, campfire: 2, tent: 7.2, well: 6.6, statue: 8.5, crate: 2.2, portal: 9, castle: 27, volcano: 18, school: 17, building: 20, palm: 11, pool: 1, rocket: 22 };
+const PROP_R = { house: 13.5, shop: 15, tower: 10, tree: 3.6, pine: 4, car: 4.6, lamp: 1.2, rock: 2.4, fence: 4.5, fountain: 5.6, sign: 2.6, bench: 2.4, cactus: 2.2, snowman: 1.8, campfire: 2, tent: 6, well: 3.8, statue: 2.8, crate: 1.5, portal: 4, castle: 19, volcano: 18, school: 20, building: 15, palm: 3.4, pool: 8, rocket: 4.6 };
+const PROP_H = { house: 20, shop: 15, tower: 29, tree: 9.6, pine: 12, car: 4.6, lamp: 9, rock: 2.6, fence: 2.4, fountain: 5, sign: 6.2, bench: 2.4, cactus: 6, snowman: 6.6, campfire: 2, tent: 7.2, well: 6.6, statue: 8.5, crate: 2.2, portal: 9, castle: 27, volcano: 18, school: 19, building: 22, palm: 11, pool: 1, rocket: 22 };
 // extra scale for props that are modelled small
 const BASE = { tree: 1.5, pine: 1.5, palm: 1.3, car: 1.7, lamp: 1.65, rock: 1.3, fence: 1.2, fountain: 1.25, sign: 1.5, bench: 1.4, cactus: 1.4, snowman: 1.15, tent: 1.8, well: 1.55, statue: 1.2, portal: 1.3, castle: 1.7, volcano: 1.5, pool: 1.6, rocket: 1.6 };
 // Buildings people can walk into: width, depth, ground-floor height
-const ROOMS = { house: [14, 15, 8], shop: [18, 16, 9], building: [18, 16, 9], school: [26, 16, 9] };
+const ROOMS = { house: [20, 20, 10], shop: [24, 20, 11], building: [24, 20, 11], school: [34, 20, 11] };
 // distance from the middle to the front face, for the ones with a front
-const FRONT = { house: 7.8, shop: 8.3, building: 8.3, school: 8.3, tower: 7.3, castle: 10.6, tent: 4.4 };
+const FRONT = { house: 10.3, shop: 10.3, building: 10.3, school: 10.3, tower: 7.3, castle: 10.6, tent: 4.4 };
+// street: half-width of the road, outer edge of the sidewalk, and the line building fronts stand on
+const ROAD = 10, WALK = 16, LINE = 17.8;
 const DOOR_W = 3.8, DOOR_H = 6.4;
 
 const glass = () => mat("#bfe8ff", { transparent: true, opacity: 0.32, roughness: 0.04, envMapIntensity: 1.3 });
@@ -470,7 +472,7 @@ function shopWindow(g, x, y, z, w, h, frame) {
 function room(g, type, color, trim, floorCol, doorCol) {
   const [W, D, H] = ROOMS[type], t = 0.6;
   bx(g, W + 0.8, 0.14, D + 0.8, "#aab2bd");
-  bx(g, W - 0.8, 0.1, D - 0.8, floorCol, 0, 0.12);
+  bx(g, W - 0.8, 0.1, D - 0.8, floorCol, 0, 0.12, 0, mat(floorCol, { roughness: 0.95, envMapIntensity: 0.35 }));
   wall(g, W, H, t, color, 0, 0, -D / 2 + t / 2);
   for (const sx of [-1, 1]) wall(g, t, H, D - 0.1, color, sx * (W / 2 - t / 2), 0, 0);
   const front = new THREE.Group(); front.position.z = D / 2 - t / 2; g.add(front);
@@ -499,12 +501,17 @@ function room(g, type, color, trim, floorCol, doorCol) {
 function furnish(g, type, accent) {
   const back = -ROOMS[type][1] / 2 + 0.6;
   const wood = "#b9793d";
+  const shelf = (x, w) => { for (let i = 0; i < 3; i++) { bx(g, w, 0.3, 1.2, wood, x, 2 + i * 2.1, back + 0.6); for (let k = 0; k < w - 1; k++) bx(g, 0.8, 0.9, 0.8, pick(["#e0a04a", "#ffd23e", "#e5392f", "#2f7cf6", "#3fae3f"]), x - w / 2 + 0.9 + k * 1.05, 2.3 + i * 2.1, back + 0.6); } };
+  const rug = (x, z, w, d) => { bx(g, w, 0.06, d, accent, x, 0.22, z); bx(g, w - 1, 0.07, d - 1, shade(accent, 0.18), x, 0.22, z); };
   if (type === "house") {
-    bx(g, 2, 0.35, 3.6, wood, 2, 2, -2); for (const z of [-3.3, -0.7]) bx(g, 1.2, 1.9, 0.35, shade(wood, -0.08), 2, 0.1, z);
-    bx(g, 3, 1.3, 5, "#ffffff", -4.9, 0.1, back + 2.9); bx(g, 3.05, 0.5, 3.2, accent, -4.9, 1.2, back + 3.7); bx(g, 2.2, 0.5, 1, "#dfe9ff", -4.9, 1.4, back + 1);
+    rug(-1, 2.5, 8, 6);
+    bx(g, 2.2, 0.35, 4.4, wood, 3.5, 2.2, -2.4); for (const z of [-4, -0.8]) bx(g, 1.3, 2.1, 0.35, shade(wood, -0.08), 3.5, 0.1, z);
+    bx(g, 3.6, 1.3, 6, "#ffffff", -7.3, 0.1, back + 3.4); bx(g, 3.65, 0.5, 3.8, accent, -7.3, 1.2, back + 4.4); bx(g, 2.6, 0.5, 1.2, "#dfe9ff", -7.3, 1.4, back + 1.2);
+    shelf(6.5, 5);
   } else {
-    bx(g, 1.7, 2.5, 6.4, "#ffffff", 2, 0.1, -2); bx(g, 2.1, 0.4, 6.8, accent, 2, 2.6, -2);
-    for (let i = 0; i < 3; i++) { bx(g, 5, 0.3, 1.2, wood, -4, 2 + i * 1.9, back + 0.6); for (let k = 0; k < 4; k++) bx(g, 0.8, 0.8, 0.8, pick(["#e0a04a", "#ffd23e", "#e5392f", "#2f7cf6"]), -5.7 + k * 1.15, 2.3 + i * 1.9, back + 0.6); }
+    bx(g, 1.9, 2.5, 6.4, "#ffffff", 3.5, 0.1, -2.2); bx(g, 2.3, 0.4, 6.8, accent, 3.5, 2.6, -2.2);
+    shelf(-6, 7); shelf(7, 5);
+    if (type === "school") for (const [x, z] of [[-13, -4], [-13, 2], [-9.5, -4], [13, -4], [13, 2]]) { bx(g, 2, 0.3, 2.6, wood, x, 2.2, z); bx(g, 1.2, 2.1, 0.4, "#8f98a3", x, 0.1, z); }
   }
 }
 
@@ -516,10 +523,10 @@ function buildProp(p) {
       const body = c || "#ffd23e", roof = p.roof || (/^#(c|d|e|f)[0-9a-f]{3}3/i.test(body) ? "#d8342c" : pick(["#d8342c", "#2268d8", "#2f9e44"]));
       const [W, D, H] = ROOMS.house;
       room(g, "house", body, "#ffffff", "#d9a566", roof); furnish(g, "house", roof);
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 7; i++) {
         const w = W + 2 - i * 3;
         bx(g, w, 1.2, D + 1.4, roof, 0, H + i * 1.2, 0);
-        studs(g, w, D + 1, roof, 0, H + 1.2 + i * 1.2, 0, i < 5 ? w - 3 : 0, 99);
+        studs(g, w, D + 1, roof, 0, H + 1.2 + i * 1.2, 0, i < 6 ? w - 3 : 0, 99);
       }
       wall(g, 2, 5, 2, "#b5533c", 4, H + 1.2, -3); studs(g, 2, 2, "#b5533c", 4, H + 6.2, -3);
       break;
@@ -528,7 +535,7 @@ function buildProp(p) {
       const acc = p.accent || "#e5392f", [W, D, H] = ROOMS.shop;
       room(g, "shop", c || "#ffb52e", "#ffffff", "#f3e3c3", acc); furnish(g, "shop", acc);
       bx(g, W + 0.7, 0.8, D + 0.7, acc, 0, H, 0); studs(g, W, D, acc, 0, H + 0.8, 0);
-      for (let i = 0; i < 9; i++) { const s = bx(g, 1.96, 0.3, 2.4, i % 2 ? "#ffffff" : acc, -8 + i * 2, 7.55, D / 2 + 1); s.rotation.x = 0.3; }
+      for (let i = 0; i < 12; i++) { const s = bx(g, 1.96, 0.3, 2.4, i % 2 ? "#ffffff" : acc, -11 + i * 2, 7.55, D / 2 + 1); s.rotation.x = 0.3; }
       bx(g, 13, 2.9, 0.6, "#ffffff", 0, H + 0.8, D / 2 - 0.7); signBoard(g, p.label || "SHOP", 12, 2.3, 0, H + 2.25, D / 2 - 0.35, "#ffffff", "#c81e17");
       break;
     }
@@ -878,7 +885,24 @@ function rig(body, hipX, hipY, shX, shY, headY) {
   const at = (x, y) => { const g = new THREE.Group(); g.position.set(x, y, 0); body.add(g); return g; };
   return { lHip: at(-hipX, hipY), rHip: at(hipX, hipY), lSh: at(-shX, shY), rSh: at(shX, shY), headPiv: at(0, headY) };
 }
-const limb3 = (piv, r, len, color, m) => { const c = new THREE.Mesh(new THREE.CapsuleGeometry(r, len - r * 2, 8, 18), m || mat(color)); c.position.y = -len / 2; c.castShadow = true; piv.add(c); return c; };
+// a limb in two halves that share a round joint, so it can bend
+const limb3 = (piv, r, len, color, m) => {
+  const knee = new THREE.Group(), half = len / 2; knee.position.y = -half; knee.userData.len = len; piv.add(knee); piv.userData.knee = knee;
+  for (const g of [piv, knee]) { const c = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, half - r), 8, 18), m || mat(color)); c.position.y = g === piv ? -(half + r) / 2 : (r - half) / 2; c.castShadow = true; g.add(c); }
+};
+// Wire up knees, elbows and a waist. Feet and claws move onto the lower half; everything above the hips leans and twists together.
+function articulate(P, body) {
+  P.hipY = P.lHip.position.y;
+  for (const [top, low] of [["lHip", "lKnee"], ["rHip", "rKnee"], ["lSh", "lElb"], ["rSh", "rElb"]]) {
+    let host = P[low] ? P[top] : null; P[top].traverse(n => { if (!host && n.userData.knee) host = n; }); if (!host) continue;
+    const knee = P[low] = P[low] || host.userData.knee, half = -knee.position.y;
+    for (const c of [...host.children]) if (c !== knee && c.isMesh && !c.isInstancedMesh) { c.geometry.computeBoundingBox(); c.updateMatrix(); if (c.geometry.boundingBox.getCenter(new V3()).applyMatrix4(c.matrix).y < -half - 0.05) { knee.add(c); c.position.y += half; } }
+  }
+  P.legLen = P.lKnee ? P.lKnee.userData.len || P.hipY : P.hipY;
+  const waist = P.waist = new THREE.Group(), chest = new THREE.Group(); waist.position.y = P.hipY; chest.position.y = -P.hipY; waist.add(chest);
+  for (const c of [...body.children]) if (c !== P.lHip && c !== P.rHip) chest.add(c);
+  body.add(waist);
+}
 // brows and jaw carry the mood
 function moods(P, brows, jaw, eyes) {
   P.setFace = emo => {
@@ -905,7 +929,7 @@ const CREATURES = {
       limb3(hip, 0.48, 1.5, dark); ball(hip, dark, 0, -1.34, 0.22, 0.56, 0.28, 0.74);
       for (const k of [-1, 0, 1]) horn(hip, bone, [[k * 0.3, -1.36, 0.8], [k * 0.33, -1.32, 1], [k * 0.34, -1.46, 1.14]], 0.12);
       const a = new THREE.Group(); a.rotation.z = s * 0.16; sh.add(a);
-      limb3(a, 0.42, 2.2, col); if (!dev) fur(a, col, [0, -0.95, 0], [0.45, 1.05, 0.45], 70, 0.3);
+      limb3(a, 0.42, 2.2, col); if (!dev) { fur(a, col, [0, -0.5, 0], [0.46, 0.68, 0.46], 44, 0.3); fur(a.userData.knee, col, [0, -0.4, 0], [0.45, 0.6, 0.45], 36, 0.3); }
       ball(a, dark, 0, -2.15, 0.05, 0.5, 0.46, 0.46);
       for (const k of [-1, 0, 1]) horn(a, bone, [[k * 0.28, -2.4, 0.22], [k * 0.33, -2.68, 0.36], [k * 0.3, -2.9, 0.3]], 0.11);
     }
@@ -931,8 +955,8 @@ const CREATURES = {
   },
   skeleton(spec, body) {
     const w = spec.skin || "#f3ecd8", P = rig(body, 0.42, 2, 1.1, 3.8, 4.1), bone = (g, len) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, len, 14), mat(w)); c.position.y = -len / 2; c.castShadow = true; g.add(c); for (const y of [-0.05, -len + 0.05]) for (const s of [-1, 1]) ball(g, w, s * 0.1, y, 0, 0.16, 0.14, 0.16); };
-    for (const g of [P.lHip, P.rHip]) { const a = new THREE.Group(), b = new THREE.Group(); g.add(a, b); b.position.y = -0.95; bone(a, 0.92); bone(b, 0.92); ball(g, w, 0, -1.9, 0.2, 0.22, 0.12, 0.42); }
-    for (const g of [P.lSh, P.rSh]) { const a = new THREE.Group(), b = new THREE.Group(); g.add(a, b); b.position.y = -0.95; bone(a, 0.92); bone(b, 0.85); for (const k of [-1, 0, 1]) horn(g, w, [[k * 0.1, -1.85, 0.02], [k * 0.15, -2.06, 0.06], [k * 0.13, -2.28, 0.14]], 0.065, 0.035); }
+    for (const g of [P.lHip, P.rHip]) { const a = new THREE.Group(), b = new THREE.Group(); g.add(a, b); b.position.y = -0.95; b.userData.len = 1.9; P[g === P.lHip ? "lKnee" : "rKnee"] = b; bone(a, 0.92); bone(b, 0.92); ball(g, w, 0, -1.9, 0.2, 0.22, 0.12, 0.42); }
+    for (const g of [P.lSh, P.rSh]) { const a = new THREE.Group(), b = new THREE.Group(); g.add(a, b); b.position.y = -0.95; P[g === P.lSh ? "lElb" : "rElb"] = b; bone(a, 0.92); bone(b, 0.85); for (const k of [-1, 0, 1]) horn(g, w, [[k * 0.1, -1.85, 0.02], [k * 0.15, -2.06, 0.06], [k * 0.13, -2.28, 0.14]], 0.065, 0.035); }
     P.torso = ball(body, w, 0, 2.05, 0, 0.6, 0.24, 0.32);
     for (let i = 0; i < 7; i++) ball(body, w, 0, 2.3 + i * 0.27, -0.12, 0.17, 0.12, 0.17);
     for (let i = 0; i < 4; i++) { const r = [0.58, 0.74, 0.8, 0.72][i], t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.085, 10, 30, Math.PI * 1.72), mat(w)); t.rotation.set(Math.PI / 2, 0, Math.PI / 2 + Math.PI * 0.14); t.scale.set(0.72, 1, 1); t.position.set(0, 2.72 + i * 0.3, 0.08); t.castShadow = true; body.add(t); }
@@ -1020,7 +1044,7 @@ function dressUndead(kind, body, parts, spec) {
     const skin = parts.skin, gore = "#8e2f3a";
     for (const sh of [parts.lSh, parts.rSh]) for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.42, 4), mat(spec.shirt || "#5b6b8c")); t.position.set(-0.36 + i * 0.24, -1.08 - (i % 2) * 0.1, 0.46); t.rotation.x = Math.PI; t.scale.z = 0.4; sh.add(t); }
     bx(body, 0.62, 0.52, 0.06, skin, -0.42, 2.4, 0.5); for (let i = 0; i < 2; i++) bx(body, 0.5, 0.09, 0.05, "#efe6cf", -0.42, 2.54 + i * 0.2, 0.545); bx(body, 0.4, 0.28, 0.06, gore, 0.52, 3.2, 0.5);
-    bx(parts.lHip, 0.5, 0.5, 0.06, skin, 0.08, -1.3, 0.5); bx(parts.rSh, 0.3, 0.5, 0.06, gore, 0.1, -1.7, 0.5);
+    bx(parts.lKnee, 0.5, 0.5, 0.06, skin, 0.08, -0.6, 0.5); bx(parts.rElb, 0.3, 0.5, 0.06, gore, 0.1, -0.75, 0.5);
     for (const [x, z, r, l] of [[-0.35, 0.3, 0.3, 0.55], [0.1, 0.42, -0.2, 0.42], [0.42, 0, -0.5, 0.6], [-0.1, -0.4, 0.1, 0.5], [-0.5, -0.15, 0.6, 0.5]]) lock(h, "#3c3a2c", x, 1.3, z, 0.34, l, -z * 0.9, 0, r + (x > 0 ? 0.9 : -0.9), 0.7);
     parts.pose = "zombie";
   } else {
@@ -1037,11 +1061,13 @@ function buildCharMesh(spec) {
   const make = CREATURES[spec.kind];
   if (make) {
     const body = new THREE.Group(), parts = make(spec, body);
+    articulate(parts, body);
     parts.setFace(spec.face || "happy");
     return { body, parts };
   }
   return buildPerson(spec);
 }
+const JOINT_GEO = new THREE.CylinderGeometry(0.485, 0.485, 0.93, 20);
 function buildPerson(spec) {
   const undead = spec.kind === "zombie" || spec.kind === "vampire" ? spec.kind : null;
   if (undead) spec = { ...spec, skin: undead === "zombie" ? "#7fa65a" : "#e9e3ee", shirt: spec.shirt && undead === "zombie" ? spec.shirt : undead === "zombie" ? "#5b6b8c" : "#1d1a26", pants: undead === "zombie" ? "#4b4038" : "#1d1a26", hat: "none", hair: null };
@@ -1050,15 +1076,17 @@ function buildPerson(spec) {
   const parts = {};
   const limb = (px, py, w, h, color) => {
     const piv = new THREE.Group(); piv.position.set(px, py, 0); body.add(piv);
-    const m = new THREE.Mesh(roundBox(w - 0.03, h, 1, 0.13), mat(color)); m.position.y = -h / 2; m.castShadow = true; piv.add(m);
-    return piv;
+    const low = new THREE.Group(); low.position.y = -h / 2; low.userData.len = h; piv.add(low);
+    for (const g of [piv, low]) { const m = new THREE.Mesh(roundBox(w - 0.03, h / 2, 1, 0.1), mat(color)); m.position.y = -h / 4; m.castShadow = true; g.add(m); }
+    const j = new THREE.Mesh(JOINT_GEO, mat(color)); j.rotation.z = Math.PI / 2; j.castShadow = true; low.add(j); // rounds off the knee or elbow when it bends
+    return [piv, low];
   };
-  parts.lHip = limb(-0.5, 2, 1, 2, pants);
-  parts.rHip = limb(0.5, 2, 1, 2, pants);
+  [parts.lHip, parts.lKnee] = limb(-0.5, 2, 1, 2, pants);
+  [parts.rHip, parts.rKnee] = limb(0.5, 2, 1, 2, pants);
   const torso = new THREE.Mesh(roundBox(2, 2, 1, 0.13), mat(shirt)); torso.position.y = 3; torso.castShadow = true; body.add(torso);
   parts.torso = torso;
-  parts.lSh = limb(-1.5, 4, 1, 2, skin);
-  parts.rSh = limb(1.5, 4, 1, 2, skin);
+  [parts.lSh, parts.lElb] = limb(-1.5, 4, 1, 2, skin);
+  [parts.rSh, parts.rElb] = limb(1.5, 4, 1, 2, skin);
   for (const sh of [parts.lSh, parts.rSh]) { const sl = new THREE.Mesh(roundBox(1.03, 1, 1.05, 0.13), mat(shirt)); sl.position.y = -0.45; sh.add(sl); }
   const headPiv = new THREE.Group(); headPiv.position.y = 4; body.add(headPiv);
   const sm = mat(skin);
@@ -1081,6 +1109,7 @@ function buildPerson(spec) {
     case "chef": cyl(headPiv, 0.66, 0.66, 0.3, "#fff", 0, 1.1, 0, 24); const puff = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 10), mat("#fff")); puff.position.y = 1.75; puff.scale.y = 0.75; headPiv.add(puff); break;
     case "helmet": const hm = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(hc || "#2b3a8a", { roughness: 0.3 })); hm.position.y = 0.95; headPiv.add(hm); break;
   }
+  articulate(parts, body);
   return { body, parts };
 }
 
@@ -1106,6 +1135,7 @@ function skyTexture(top, bot) {
    World build
    ========================================================= */
 let ents = {}, debris = [], blasts = [], smokes = [], sparks = [];
+const sunOff = new V3();
 let townCenter = new V3(), townRadius = 30, castCenter = new V3(), castRadius = 10, tallest = 10;
 
 function disposeTree(o) { o.traverse(n => { if (n.geometry && n.geometry !== HEAD_GEO && n.geometry !== CAP_GEO && n.geometry !== STUD_GEO && n.geometry !== PLATE_STUD && n.geometry !== LOCK_GEO) n.geometry.dispose(); }); }
@@ -1123,7 +1153,7 @@ function buildWorld(spec) {
   isNight = env.sky === "night";
   scene.background = skyTexture(sky.top, sky.bot);
   scene.environment = skyEnvironment(env.sky, sky);
-  scene.fog = new THREE.Fog(sky.fog, 120, 290);
+  scene.fog = new THREE.Fog(sky.fog, 150, 310);
   sun.color.set(sky.sun); sun.intensity = sky.sunI; hemi.intensity = sky.hemiI; fill.intensity = isNight ? 0.35 : 0.9;
   hemi.color.set(isNight ? 0x8899ff : 0xdff0ff);
 
@@ -1133,8 +1163,8 @@ function buildWorld(spec) {
   const ground = new THREE.Mesh(new THREE.BoxGeometry(640, 1, 640), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, envMapIntensity: 0.5, emissive: env.ground === "lava" ? 0x220800 : 0x000000 }));
   ground.position.y = -0.5; ground.receiveShadow = true; world.add(ground);
   const plate = mat(gCol, { roughness: 0.38, envMapIntensity: 0.5 });
-  if (env.road) for (const z of [-25, 25]) studs(world, 120, 28, gCol, 0.5, -0.02, z, 0, 0, plate, PLATE_STUD).castShadow = false;
-  else studs(world, 110, 76, gCol, 0.5, -0.02, 0.5, 0, 0, plate, PLATE_STUD).castShadow = false;
+  if (env.road) for (const z of [-32, 32]) studs(world, 190, 32, gCol, 0.5, -0.02, z, 0, 0, plate, PLATE_STUD).castShadow = false;
+  else studs(world, 140, 90, gCol, 0.5, -0.02, 0.5, 0, 0, plate, PLATE_STUD).castShadow = false;
   if (env.ground === "lava") {
     for (let i = 0; i < 14; i++) {
       const pool = new THREE.Mesh(new THREE.BoxGeometry(rand(4, 10), 0.1, rand(4, 10)), new THREE.MeshBasicMaterial({ color: "#ff5a1f" }));
@@ -1142,10 +1172,10 @@ function buildWorld(spec) {
     }
   }
   if (env.road) {
-    const road = new THREE.Mesh(new THREE.BoxGeometry(640, 0.1, 14), mat("#4a4e58", { roughness: 0.55 }));
+    const road = new THREE.Mesh(new THREE.BoxGeometry(640, 0.1, ROAD * 2), mat("#4a4e58", { roughness: 0.55 }));
     road.position.y = 0.05; road.receiveShadow = true; world.add(road);
     for (let x = -236; x < 240; x += 8) { const l = new THREE.Mesh(new THREE.BoxGeometry(4, 0.12, 0.45), mat("#f5d33a")); l.position.set(x, 0.07, 0); world.add(l); }
-    for (const z of [-9, 9]) { const s = new THREE.Mesh(new THREE.BoxGeometry(640, 0.3, 4), mat("#c9ccd3")); s.position.set(0, 0.1, z); s.receiveShadow = true; world.add(s); }
+    for (const z of [-1, 1]) { const s = new THREE.Mesh(new THREE.BoxGeometry(640, 0.3, WALK - ROAD), mat("#c9ccd3")); s.position.set(0, 0.1, z * (ROAD + WALK) / 2); s.receiveShadow = true; world.add(s); }
   }
   if (env.sky !== "night") {
     for (let i = 0; i < 12; i++) {
@@ -1153,7 +1183,7 @@ function buildWorld(spec) {
       const cc = env.sky === "storm" ? "#7d8492" : "#ffffff";
       const n = 3 + Math.floor(Math.random() * 3);
       for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ color: cc, emissive: cc, emissiveIntensity: 0.3, roughness: 0.5, fog: false })); const mid = 1 - Math.abs(k / (n - 1) - 0.5); m.scale.set(3.4 + mid * 2.4, 2 + mid * 2.6, 3.4); m.position.set(k * 4 - n * 2, mid * 1.4, rand(-1, 1)); cg.add(m); }
-      cg.position.set(rand(-125, 125), rand(48, 74), (i % 2 ? 1 : -1) * rand(100, 170)); // kept off the town so overhead shots stay clear
+      cg.position.set(rand(-125, 125), rand(48, 74), (i % 2 ? 1 : -1) * rand(125, 180)); // kept off the town so overhead shots stay clear
       world.add(cg); clouds.push(cg);
     }
   } else {
@@ -1185,7 +1215,7 @@ function buildWorld(spec) {
     root.scale.setScalar(size);
     const home = c.in && ents[c.in];
     root.position.set(c.x, 0, c.z);
-    if (home) { const q = loc(home, 4.6, -1.6); root.position.set(q.x, 0, q.z); }
+    if (home) { const q = loc(home, 6.6, -2); root.position.set(q.x, 0, q.z); }
     const tag = labelSprite(c.name, 0.75, { bg: null, stroke: "rgba(0,0,0,.85)", font: '700 46px Rubik, sans-serif' }); tag.position.y = parts.top ? parts.top + 0.9 : c.kind && c.kind !== "human" ? 7 : c.hair === "mohawk" || c.hair === "afro" || c.hair === "bun" || c.hat === "tophat" ? 6.9 : 6.4; tag.visible = !/^t\d/.test(c.id); root.add(tag);
     world.add(root);
     const e = mkEnt("char", root, c, 5.2 * size, 1.4);
@@ -1219,18 +1249,18 @@ function buildWorld(spec) {
   }
   castCenter.copy(cc); castRadius = Math.max(8, ...chars.map(e => e.obj.position.distanceTo(cc)));
   sun.target.position.copy(townCenter); sun.position.copy(townCenter).add(new V3(...sky.sunPos));
-  const ext = clamp(townRadius + 8, 30, 80);
+  sunOff.set(...sky.sunPos); const ext = 66; // shadows follow the camera, so a long street stays sharp
   Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix();
 }
 function mkEnt(kind, obj, spec, h, r) {
   return { kind, obj, spec, h, r, id: spec.id, act: "idle", t: 0, dest: null, scaleT: kind === "char" ? 0.9 : obj.scale.x, baseScale: kind === "char" ? 0.9 : obj.scale.x,
-    flyH: 0, fallen: false, sitting: false, exploded: false, launch: 0, speed: 0, yaw: obj.rotation.y, faceTarget: null, jy: 0, vy: 0, crouch: 0, phase: 0, idleT: rand(2, 5), idleT0: rand(0, 6), headYaw: 0, headYawT: 0, jumpsLeft: 0, in: null, goIn: null, host: false, path: [], queue: [], beat: -1, yawT: null, top: 14 };
+    flyH: 0, fallen: false, sitting: false, exploded: false, launch: 0, speed: 0, yaw: obj.rotation.y, faceTarget: null, jy: 0, vy: 0, crouch: 0, phase: 0, idleT: rand(2, 5), idleT0: rand(0, 6), idleKind: 0, style: Math.floor(rand(0, 12)), springs: {}, soft: {}, turnPh: 0, fallA: 0, fallV: 0, wait: 0, land: null, amble: false, headYaw: 0, headYawT: 0, jumpsLeft: 0, in: null, goIn: null, host: false, path: [], queue: [], beat: -1, yawT: null, top: 14 };
 }
 
 /* =========================================================
    Actions and motion
    ========================================================= */
-const ACTIONS = ["idle", "walk", "run", "jump", "bounce", "dance", "wave", "fall", "die", "spin", "sit", "fly", "launch", "explode", "shake", "grow", "shrink", "vanish", "appear", "talk", "cry", "stand", "refuse", "look", "point", "laugh", "enter", "exit", "leave", "flee"];
+const ACTIONS = ["idle", "hit", "eat", "hug", "walk", "run", "jump", "bounce", "dance", "wave", "fall", "die", "spin", "sit", "fly", "launch", "explode", "shake", "grow", "shrink", "vanish", "appear", "talk", "cry", "stand", "refuse", "look", "point", "laugh", "enter", "exit", "leave", "flee"];
 function yawTo(e, p) { const d = p.clone().sub(e.obj.position); return Math.atan2(d.x, d.z); }
 /* Getting around: people use doors, go round buildings, and stop a polite distance from each other */
 const TRIPS = ["walk", "run", "enter", "exit", "leave", "flee"];
@@ -1241,11 +1271,11 @@ function loc(p, x, z) {
   const k = p.baseScale, r = p.spec.rot || 0;
   return new V3(p.obj.position.x + (x * Math.cos(r) + z * Math.sin(r)) * k, 0, p.obj.position.z + (z * Math.cos(r) - x * Math.sin(r)) * k);
 }
-const SPOTS = [[-1, -1.6], [4.4, 2.6], [-4.4, 1.6], [0.6, 3], [-1.6, 2], [3, 5]];
+const SPOTS = [[-1, -2], [-6.4, 1.6], [5.6, 4.2], [-3, 5.4], [-7.4, 7], [7.6, 7.4]];
 const endOf = e => e.path.length ? e.path[e.path.length - 1].p : e.obj.position;
-const taken = (p, e, d = 3.4) => Object.values(ents).some(o => o !== e && o.kind === "char" && !o.exploded && o.obj.visible && Math.hypot(endOf(o).x - p.x, endOf(o).z - p.z) < d);
+const taken = (p, e, d = 5) => Object.values(ents).some(o => o !== e && o.kind === "char" && !o.exploded && o.obj.visible && Math.hypot(endOf(o).x - p.x, endOf(o).z - p.z) < d);
 function freeNear(p, across, e) {
-  for (const k of [0, 1, -1, 2, -2, 3, -3]) { const q = p.clone().addScaledVector(across, k * 3.8); if (!taken(q, e)) return q; }
+  for (const k of [0, 1, -1, 2, -2, 3, -3]) { const q = p.clone().addScaledVector(across, k * 5.8); if (!taken(q, e)) return q; }
   return p;
 }
 function detour(a, b, skip, depth = 0) {
@@ -1272,8 +1302,9 @@ function planTrip(e, act, tgt) {
   const from = e.in && isRoom(ents[e.in]) ? ents[e.in] : null;
   if ((act === "enter" && isRoom(tgt)) || (act !== "flee" && act !== "leave" && act !== "exit" && tgt && tgt !== e && tgt.kind === "char" && tgt.in && isRoom(ents[tgt.in]))) {
     into = act === "enter" ? tgt : ents[tgt.in];
-    const q = SPOTS.map(([x, z]) => loc(into, x, z)).find(p => !taken(p, e, 2.4)) || loc(into, -1.3, -1.6);
+    const q = SPOTS.map(([x, z]) => loc(into, x, z)).find(p => !taken(p, e, 4.2)) || loc(into, -1, 1.6);
     goal = q;
+    if (e.closeUp && tgt.kind === "char") { goal = tgt.obj.position.clone().add(loc(into, 0, 2.7).sub(loc(into, 0, 0))); goal.y = 0; }
     face = tgt.kind === "char" ? tgt : Object.values(ents).find(o => o.host && o.in === into.id) || null;
     if (!face) yaw = into.spec.rot + 0.5;
   } else if (tgt && tgt !== e && act !== "flee" && act !== "leave" && act !== "exit") {
@@ -1282,21 +1313,22 @@ function planTrip(e, act, tgt) {
     if (FRONT[tgt.spec.type]) goal = freeNear(loc(tgt, 0, FRONT[tgt.spec.type] + 2.6 / tgt.baseScale), new V3(Math.cos(tgt.spec.rot || 0), 0, -Math.sin(tgt.spec.rot || 0)), e);
     else {
       const dir = here.clone().sub(c); dir.y = 0; if (dir.lengthSq() < 0.01) dir.set(1, 0, 0.3); dir.normalize();
-      const gap = tgt.r + (tgt.kind === "char" ? 2.4 : 1.6);
-      for (const a of [0, 0.9, -0.9, 1.8, -1.8, Math.PI]) { const d = dir.clone().applyAxisAngle(new V3(0, 1, 0), a); goal = c.clone().addScaledVector(d, gap); if (!taken(goal, e, 2.8)) break; }
+      const gap = tgt.r + (e.closeUp ? 1.3 : tgt.kind === "char" ? 4.4 : 2.2);
+      for (const a of [0, 0.9, -0.9, 1.8, -1.8, Math.PI]) { const d = dir.clone().applyAxisAngle(new V3(0, 1, 0), a); goal = c.clone().addScaledVector(d, gap); if (e.closeUp || !taken(goal, e, 5)) break; }
     }
   } else if (act === "leave" || act === "flee") {
     const away = tgt ? here.x - tgt.obj.position.x : here.x;
-    goal = new V3(clamp(here.x + (away >= 0 ? 1 : -1) * (act === "flee" ? 38 : 60), -110, 110), 0, clamp(here.z, -9, 9));
+    goal = new V3(clamp(here.x + (away >= 0 ? 1 : -1) * (act === "flee" ? 38 : 60), -145, 145), 0, clamp(here.z, -13, 13));
+    goal = freeNear(goal, new V3(away >= 0 ? 1 : -1, 0, 0), e);
   } else if (from) { // just step outside
     goal = freeNear(loc(from, 0, FRONT[from.spec.type] + 4), new V3(Math.cos(from.spec.rot || 0), 0, -Math.sin(from.spec.rot || 0)), e);
   } else { // a stroll down the street, toward the middle of town
-    goal = new V3(here.x + (here.x > castCenter.x ? -1 : 1) * (act === "run" ? 26 : 15), 0, here.z);
+    goal = new V3(here.x + (here.x > castCenter.x ? -1 : 1) * (act === "run" ? 30 : 16), 0, here.z);
     goal = freeNear(goal, new V3(0, 0, here.z > 0 ? -1 : 1), e);
   }
   const path = []; let at = here; const skip = [];
   if (from && from !== into) {
-    if (e.host) path.push({ p: loc(from, 3.4, 4), in: from.id });
+    if (e.host) path.push({ p: loc(from, 5.4, 4), in: from.id });
     at = loc(from, 0, FRONT[from.spec.type] + 2.4);
     path.push({ p: loc(from, 0, FRONT[from.spec.type] - 2), in: from.id }, { p: at, in: null }); skip.push(from);
   }
@@ -1305,14 +1337,21 @@ function planTrip(e, act, tgt) {
     detour(at, door, [...skip, into]).forEach(p => path.push({ p, in: null }));
     path.push({ p: loc(into, 0, FRONT[into.spec.type] - 2), in: into.id });
   }
+  if (into && e.closeUp && tgt.host) path.push({ p: loc(into, 5.6, 4), in: into.id });
   if (into) path.push({ p: goal, in: into.id });
   else detour(at, goal, tgt && tgt.kind === "prop" ? [...skip, tgt] : skip).forEach(p => path.push({ p, in: null }));
   return { path, face, yaw, into: into ? into.id : null };
 }
+const EMOTE = ["laugh", "cry", "wave", "dance", "talk", "refuse", "sit", "fall", "jump", "bounce"];
+function openSide(e) { // don't play a scene to a wall: turn to the open side
+  if (e.kind !== "char" || e.in) return;
+  const y = e.obj.rotation.y, x = e.obj.position.x + Math.sin(y) * 8, z = e.obj.position.z + Math.cos(y) * 8;
+  if (Object.values(ents).some(o => o.kind === "prop" && FRONT[o.spec.type] && !o.exploded && Math.hypot(o.obj.position.x - x, o.obj.position.z - z) < o.r)) { e.faceTarget = null; e.yawT = e.obj.position.z > 0 ? Math.PI - 0.5 : 0.5; }
+}
 function startAction(e, act, toId) {
   if (!e || e.exploded) return;
   const tgt = toId ? ents[toId] : null;
-  e.t = 0; e.yawT = null;
+  e.t = 0; if (tgt || !EMOTE.includes(act)) e.yawT = null; // keep turning to the open side while reacting
   if (act === "stand") { e.fallen = false; e.sitting = false; e.flyH = 0; act = "idle"; }
   if (!["fall", "die", "cry", "talk", "look", "laugh", "shake"].includes(act)) e.fallen = false;
   if (!["talk", "look", "laugh", "cry", "sit"].includes(act)) e.sitting = false;
@@ -1323,23 +1362,27 @@ function startAction(e, act, toId) {
       act = act === "run" || act === "flee" ? "run" : "walk";
     } else {
       const trip = planTrip(e, act, tgt);
-      e.path = trip.path; e.goIn = trip.into; e.arriveFace = trip.face; e.arriveYaw = trip.yaw; e.faceTarget = null; e.host = false;
+      e.path = trip.path; e.goIn = trip.into; e.arriveFace = trip.face; e.arriveYaw = trip.yaw; e.faceTarget = null; e.host = false; e.closeUp = false; e.amble = false; e.wait = 0;
+      if (eliding && tgt) trimTrip(e, act === "run" ? 42 : 19);
       let len = 0, a = e.obj.position; for (const s of e.path) { len += Math.hypot(s.p.x - a.x, s.p.z - a.z); a = s.p; }
       const run = act === "run" || act === "flee";
-      e.top = run ? clamp(len / 1.8, 18, 42) : clamp(len / 2.3, 8, 19);
+      e.top = (run ? clamp(len / 2, 15, 21) : clamp(len / 2.6, 6.4, 9)) * (e.parts.pose === "zombie" ? 0.8 : 1);
       e.chase = run && tgt && tgt.kind === "char" && !tgt.in ? tgt : null;
       act = run ? "run" : "walk";
-      if (!moving(e)) e.speed = 0;
+      if (!moving(e) && !(eliding && elided)) e.speed = 0;
     }
   } else if (e.kind === "char") { e.path = []; e.goIn = e.in; }
-  if (tgt && ["talk", "look", "point", "wave", "laugh", "refuse", "jump", "bounce", "shake", "dance"].includes(act)) e.faceTarget = tgt;
+  if (tgt && ["talk", "look", "point", "wave", "laugh", "refuse", "jump", "bounce", "shake", "dance", "hit", "eat", "hug"].includes(act)) e.faceTarget = tgt;
+  if (!tgt && EMOTE.includes(act)) openSide(e);
+  e.land = (act === "hit" || act === "eat") && tgt ? tgt.id : null;
+  if (act === "eat" && !tgt) act = "idle";
   if (act === "jump") { e.jumpsLeft = 1; e.crouch = 0; e.vy = 0; e.jy = 0; e.jumping = false; }
   if (act === "bounce") { e.jumpsLeft = 3; e.crouch = 0; e.vy = 0; e.jy = 0; e.jumping = false; act = "jump"; }
   if (act === "grow") e.scaleT = e.baseScale * 2.2;
   if (act === "shrink") e.scaleT = e.baseScale * 0.4;
   if (act === "vanish") e.scaleT = 0.001;
   if (act === "appear") { e.obj.visible = true; e.scaleT = e.baseScale; sparkle(e.obj.position.clone().add(new V3(0, 2, 0)), 20); }
-  if (act === "fall") { e.fallen = true; e.flyH = 0; setFace(e, "shocked"); }
+  if (act === "fall") { if (!e.fallen) e.fallA = e.fallV = 0; e.fallen = true; e.flyH = 0; setFace(e, "shocked"); }
   if (act === "sit") e.sitting = true;
   if (act === "cry") setFace(e, "sad");
   if (act === "laugh") setFace(e, "laugh");
@@ -1349,19 +1392,40 @@ function startAction(e, act, toId) {
   if (act === "launch") { e.launch = 0.01; setFace(e, "shocked"); }
   e.act = act;
 }
+/* A cut can skip the boring middle of a long walk, like a real edit: people pick up the trip already close to where they're going */
+let eliding = false, elided = false;
+function trimTrip(e, keep) {
+  let len = 0, a = e.obj.position; for (const s of e.path) { len += Math.hypot(s.p.x - a.x, s.p.z - a.z); a = s.p; }
+  let cut = len - keep; if (cut <= 1) return;
+  elided = true;
+  while (cut > 0 && e.path.length) {
+    const s = e.path[0], dx = s.p.x - e.obj.position.x, dz = s.p.z - e.obj.position.z, d = Math.hypot(dx, dz);
+    if (d <= cut && e.path.length > 1) { e.obj.position.x = s.p.x; e.obj.position.z = s.p.z; e.in = s.in; e.path.shift(); cut -= d; }
+    else { const k = Math.min(1, cut / (d || 1)); e.obj.position.x += dx * k; e.obj.position.z += dz * k; cut = 0; }
+  }
+  const n = e.path[0]; if (n) e.obj.rotation.y = e.lastYaw = Math.atan2(n.p.x - e.obj.position.x, n.p.z - e.obj.position.z);
+  e.speed = e.act === "run" ? 9 : 4;
+}
 /* One thing at a time: an actor finishes what they're doing before the next action in the line starts */
 const HOLD = ["dance", "cry", "sit", "fall", "fly"];
+const CLOSE = ["hit", "eat", "hug"];
 function perform(e, a, beat) {
   if (!e || e.exploded) return;
+  if (e.amble) { e.amble = false; e.path = []; e.act = "idle"; }
+  if (eliding && moving(e)) finishTrip(e);
   if (e.act !== "idle" && (e.beat === beat || moving(e)) || e.queue.length) { e.queue.push([a, beat]); return; }
   begin(e, a, beat);
 }
 function begin(e, a, beat) {
   e.beat = beat;
   const tgt = a.to && ents[a.to];
+  if (CLOSE.includes(a.do) && e.kind === "char" && tgt && !tgt.exploded && !a.near && (tgt.kind === "prop" || (e.in || null) !== (tgt.goIn || tgt.in || null) || e.obj.position.distanceTo(endOf(tgt)) > 3.9)) {
+    e.queue.unshift([{ ...a, near: true }, beat]); e.closeUp = tgt.kind === "char"; startAction(e, a.do === "hug" ? "walk" : "run", a.to); return; // get within reach first
+  }
+  if (a.do === "hug" && tgt && tgt.kind === "char" && tgt.act === "idle") startAction(tgt, "hug", e.id);
   // talking happens face to face: walk over first if they're far apart
   if (a.do === "talk" && e.kind === "char" && tgt && tgt.kind === "char" && !tgt.exploded) {
-    const far = (e.in || null) !== (tgt.goIn || tgt.in || null) || e.obj.position.distanceTo(endOf(tgt)) > 9;
+    const far = (e.in || null) !== (tgt.goIn || tgt.in || null) || e.obj.position.distanceTo(endOf(tgt)) > 11;
     if (far && e.host) { if (!moving(tgt)) { tgt.queue = []; begin(tgt, { do: "walk", to: e.id }, beat); } }
     else if (far) { e.queue.unshift([{ ...a, near: true }, beat]); if (!a.near) { startAction(e, "walk", a.to); return; } e.queue.shift(); }
   }
@@ -1393,9 +1457,9 @@ function setFace(e, emo) {
   mats[0] = faceMaterial(e.parts.skin, emo, e.parts.look);
   e.parts.head.material = mats;
 }
-function turnToward(e, target, dt, rate = 9) {
+function turnToward(e, target, dt, rate = 9, max = 8) {
   const diff = angDiff(e.obj.rotation.y, target);
-  e.obj.rotation.y += diff * Math.min(1, dt * rate);
+  e.obj.rotation.y += clamp(diff * Math.min(1, dt * rate), -max * dt, max * dt);
   return Math.abs(diff);
 }
 function explode(e, gentle) {
@@ -1478,106 +1542,186 @@ function updateEnt(e, dt) {
     return;
   }
 
-  const P = e.parts;
-  // pose targets (radians); limbs ease toward them for weight
-  let lLeg = 0, rLeg = 0, lArmX = 0, rArmX = 0, lArmZ = 0, rArmZ = 0, headX = 0, headY = 0, y = 0, jitter = 0, torsoLean = 0;
-  const T = e.t;
+  const P = e.parts, L = P.legLen, T = e.t, scale = Math.max(0.05, e.obj.scale.x);
+  // the pose this moment asks for; joints spring toward it so there is weight and follow-through
+  const q = { lA: 0, rA: 0, lAz: -0.05, rAz: 0.05, lE: -0.14, rE: -0.14, lEz: 0, rEz: 0, hx: 0, hy: 0, hz: 0, wx: 0, wy: 0, wz: 0, bx: 0, bz: 0, by: 0, y: 0, lf: [0, 0], rf: [0, 0], fk: null, stiff: 300 };
+  const sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, TAU = Math.PI * 2;
+  let crouch = 0, jitter = 0;
   switch (e.act) {
     case "walk": case "run": {
-      const run = e.act === "run";
-      if (e.chase && !e.chase.exploded && moving(e.chase)) { const q = endOf(e.chase); e.path = [{ p: new V3(q.x - Math.sign(q.x - e.obj.position.x) * 6, 0, e.chase.obj.position.z), in: null }]; e.top = Math.min(e.top, e.chase.top * 0.96); }
+      if (e.chase && !e.chase.exploded && moving(e.chase)) { const c = endOf(e.chase); e.path = [{ p: new V3(c.x - Math.sign(c.x - e.obj.position.x) * 7, 0, e.chase.obj.position.z), in: null }]; e.top = Math.min(e.top, e.chase.top * 0.96); }
       const step = e.path[0];
       if (!step) { finishTrip(e); break; }
       const d = step.p.clone().sub(e.obj.position); d.y = 0;
-      const dist = d.length(), lastLeg = e.path.length === 1, top = e.top;
-      if (!lastLeg && dist < 1.1) { if (step.in && step.in !== e.in && playing) sfx("bell"); e.in = step.in; e.path.shift(); break; }
-      const off = turnToward(e, Math.atan2(d.x, d.z), dt, 11);
-      // turn before stepping off, ease in, and slow down only for the last stop
-      const target = off > 1.1 ? 1.5 : lastLeg ? Math.min(top, dist * 3.6 + 0.8) : top;
-      e.speed += (target - e.speed) * Math.min(1, dt * 7);
-      if (lastLeg && dist < 0.35) { finishTrip(e); break; }
-      d.normalize();
-      e.obj.position.addScaledVector(d, Math.min(dist, e.speed * dt));
-      e.phase += e.speed * dt * (run ? 0.55 : 0.75);
-      const amp = clamp(e.speed / top, 0, 1) * (run ? 1.15 : 0.85);
-      const sw = Math.sin(e.phase) * amp;
-      lLeg = sw; rLeg = -sw; lArmX = -sw; rArmX = sw;
-      torsoLean = run ? 0.12 * amp : 0;
+      const dist = d.length(), last = e.path.length === 1;
+      if (!last && dist < 1.1 + (step.in ? 0 : e.speed * 0.05)) { if (step.in && step.in !== e.in && playing) sfx("bell"); e.in = step.in; e.path.shift(); break; }
+      if (e.wait > 0) { e.wait -= dt; q.hy = clamp(angDiff(e.obj.rotation.y, Math.atan2(d.x, d.z)), -0.9, 0.9); crouch = 0.15; break; } // look where you're going first
+      const want = Math.atan2(d.x, d.z), off = turnToward(e, want, dt, 10, 8);
+      // pick up speed, ease round corners, brake in time to stop on the mark
+      const target = Math.max(0.9, Math.min(e.top * Math.max(0.12, Math.cos(Math.min(off, 1.5))), last ? Math.sqrt(2 * (e.act === "run" ? 26 : 13) * dist) : 99));
+      e.speed += clamp(target - e.speed, -dt * 60, dt * (e.act === "run" ? 34 : 18));
+      if (last && dist < 0.1) { finishTrip(e); break; }
+      e.obj.position.addScaledVector(d.normalize(), Math.min(dist, e.speed * dt));
+      // gait: each foot plants, stays put while the body passes over it, then swings through
+      const v = e.speed / scale, r = clamp((v - 10) / 8, 0, 1), on = clamp(v / 3.5, 0, 1), S = L * Math.min(0.42 + v * 0.078, 1.08 + r * 0.3), s = THREE.MathUtils.lerp(0.6, 0.36, r);
+      e.phase += v * dt * s / S;
+      const foot = u => { u -= Math.floor(u); if (u < s) return [S / 2 - S * u / s, 0]; const t = (u - s) / (1 - s); return [-S / 2 + S * sm(t), Math.sin(Math.PI * Math.pow(t, 0.8)) * (0.3 + r * 0.55) * L / 2 * on]; };
+      q.lf = foot(e.phase); q.rf = foot(e.phase + 0.5);
+      const c = Math.cos(e.phase * TAU), w = 1 - r;
+      q.y = -L * (w * (0.085 + 0.035 * Math.cos(2 * e.phase * TAU)) + r * (0.13 + 0.11 * Math.cos(2 * (e.phase - 0.18) * TAU))) * on;
+      q.bx = -0.1 * Math.sin((e.phase + 0.05) * TAU) * on * (1 - r * 0.6); q.wz = -q.bx * 0.5;
+      q.wy = -(0.14 + r * 0.12) * c * on; q.hy = -q.wy + clamp(angDiff(e.obj.rotation.y, want), -0.7, 0.7);
+      const arm = (0.5 + r * 0.5) * on; q.lA = arm * c - r * 0.1; q.rA = -arm * c - r * 0.1;
+      q.lE = -0.28 - r * 1.25 - Math.max(0, -c) * 0.3 * on; q.rE = -0.28 - r * 1.25 - Math.max(0, c) * 0.3 * on;
+      q.wx = 0.03 + r * 0.17 + clamp((target - e.speed) * 0.012, -0.12, 0.12); q.hx = -q.wx * 0.7; q.stiff = 620;
       break;
     }
     case "jump": {
-      // anticipation crouch, launch, airtime, land
-      if (!e.jumping) {
-        e.crouch = Math.min(1, e.crouch + dt * 9);
+      if (!e.jumping) { // load the legs, arms back
+        e.crouch = Math.min(1, e.crouch + dt * 5.5);
+        q.lA = q.rA = 0.95 * e.crouch; q.wx = 0.4 * e.crouch; q.hx = -0.35 * e.crouch;
         if (e.crouch >= 1) { e.jumping = true; e.vy = JUMP_V; sparkle(e.obj.position.clone().add(new V3(0, 0.4, 0)), 6); }
       } else {
-        e.crouch = Math.max(0, e.crouch - dt * 12);
-        e.vy -= GRAV * dt; e.jy += e.vy * dt;
-        if (e.jy <= 0 && e.vy < 0) {
-          e.jy = 0; e.jumping = false; e.jumpsLeft--; e.land = 0.18; e.crouch = 0.6;
-          if (e.jumpsLeft <= 0) { e.act = "idle"; e.t = 0; }
-        }
+        e.crouch = Math.max(0, e.crouch - dt * 12); e.vy -= GRAV * dt; e.jy += e.vy * dt;
+        const tuck = clamp(1 - Math.abs(e.vy) / JUMP_V, 0, 1), up = e.vy > 0;
+        q.lA = q.rA = up ? -2.7 : -1.5; q.lAz = up ? -0.2 : -0.9; q.rAz = -q.lAz; q.wx = up ? -0.06 : 0.16;
+        q.fk = [-0.15 - tuck * 1.0, 0.2 + tuck * 1.5, 0.1 - tuck * 0.6, 0.25 + tuck * 1.2];
+        if (e.jy <= 0 && e.vy < 0) { e.jy = 0; e.jumping = false; e.jumpsLeft--; e.crouch = 0.95; if (e.jumpsLeft <= 0) { e.act = "idle"; e.t = 0; } else e.crouch = 0.5; }
       }
-      if (e.jumping && e.jy > 0.2) { lArmX = rArmX = -2.9; lLeg = 0.25; rLeg = -0.1; }
-      else { lArmX = rArmX = 0.5 * e.crouch; }
-      y = e.jy;
-      break;
+      q.y += e.jy; q.stiff = 420; break;
     }
     case "dance": {
-      e.obj.rotation.y += dt * 2.2;
-      lArmZ = -(2.2 + Math.sin(T * 9) * 0.6); rArmZ = 2.2 + Math.cos(T * 9) * 0.6;
-      y = Math.abs(Math.sin(T * 9)) * 0.4;
-      lLeg = Math.sin(T * 9) * 0.4; rLeg = -lLeg;
-      break;
+      const ph = T * 2 * Math.PI, style = (e.style + Math.floor(T / 4)) % 3, n = Math.sin(ph), n2 = Math.cos(2 * ph), part = T % 4;
+      if (style === 0) { // side step with pumping arms
+        q.bx = n * 0.5; q.lf = [0, Math.max(0, n) * 0.4]; q.rf = [0, Math.max(0, -n) * 0.4]; q.wz = n * 0.13; q.wy = n * 0.3; q.hz = -n * 0.15;
+        q.lA = -0.7 - n * 0.5; q.rA = -0.7 + n * 0.5; q.lE = q.rE = -1.7; q.lAz = -0.3; q.rAz = 0.3;
+      } else if (style === 1) { // arms sway overhead
+        q.bx = n * 0.25; q.lAz = -2.65 + n * 0.35; q.rAz = 2.65 + n * 0.35; q.lEz = q.rEz = n * 0.4; q.wz = n * 0.2; q.hz = n * 0.2; q.lf = [0, Math.max(0, n) * 0.25]; q.rf = [0, Math.max(0, -n) * 0.25];
+      } else { // kicks
+        q.lf = [Math.max(0, n) * L * 0.5, Math.max(0, n) * L * 0.38]; q.rf = [Math.max(0, -n) * L * 0.5, Math.max(0, -n) * L * 0.38]; q.wx = -0.08; q.bx = -n * 0.12;
+        q.lAz = -0.9; q.rAz = 0.9; q.lA = n * 0.8; q.rA = -n * 0.8; q.lE = q.rE = -1.1; q.wy = -n * 0.25;
+      }
+      crouch = 0.2 + 0.16 * n2; q.hx = 0.1 * n2;
+      if (part > 3.3) q.by = sm((part - 3.3) / 0.7) * TAU; // a turn to end each phrase
+      q.stiff = 420; break;
     }
-    case "wave": rArmZ = 2.5 + Math.sin(T * 12) * 0.35; if (T > 2.4) e.act = "idle"; break;
-    case "spin": e.obj.rotation.y += dt * 14; lArmZ = -1.5; rArmZ = 1.5; if (T > 1.8) e.act = "idle"; break;
-    case "fly": e.flyH = Math.min(16, e.flyH + dt * 5); lArmZ = -1.5; rArmZ = 1.5; lLeg = 0.2; rLeg = 0.2; break;
+    case "wave": q.rAz = 2.45; q.rEz = 0.2 + Math.sin(T * 11) * 0.5; q.rE = 0; q.wz = -0.09; q.hz = 0.14; q.bx = -0.1; q.lE = -0.3; crouch = 0.04 + 0.03 * Math.sin(T * 11); if (T > 2.2) e.act = "idle"; break;
+    case "spin": { const k = sm(T / 0.3) * sm((1.9 - T) / 0.4); e.obj.rotation.y += dt * 13 * k; q.lAz = -1.45 * k; q.rAz = 1.45 * k; q.lf = [0, 0.18 * k]; q.wz = 0.06; if (T > 1.9) e.act = "idle"; break; }
+    case "fly": {
+      e.flyH = Math.min(16, e.flyH + dt * (T < 0.3 ? 1 : 6)); if (T < 0.3) { crouch = T / 0.3; q.lA = q.rA = 0.8; break; }
+      q.wx = 0.45; q.hx = -0.5; q.lA = -2.5; q.rA = -2.5; q.lAz = -0.15 + Math.sin(T * 2) * 0.1; q.rAz = -q.lAz; q.y = Math.sin(T * 2.1) * 0.3; q.wz = Math.sin(T * 1.3) * 0.12; q.fk = [0.45 + Math.sin(T * 5) * 0.1, 0.35, 0.25 - Math.sin(T * 5) * 0.1, 0.5]; break;
+    }
     case "launch": {
-      if (T < 0.25) { e.crouch = Math.min(1, T / 0.25); lArmX = rArmX = 0.6; }
-      else { e.crouch = 0; e.flyH = (T - 0.25) * (T - 0.25) * 18 + (T - 0.25) * 10; lArmX = rArmX = -2.95; e.obj.rotation.y += dt * 3; if (Math.random() < 0.6) smoke(e.obj.position.clone().add(new V3(rand(-0.5, 0.5), 0.3, rand(-0.5, 0.5)))); }
+      if (T < 0.3) { crouch = T / 0.3; q.lA = q.rA = 0.9; q.wx = 0.35; q.hx = -0.5; }
+      else { const t = T - 0.3; e.flyH = t * t * 18 + t * 10; q.lA = q.rA = -2.95; q.fk = [Math.sin(T * 17) * 0.25, 0.3, -Math.sin(T * 17) * 0.25, 0.3]; e.obj.rotation.y += dt * 3; if (Math.random() < 0.6) smoke(e.obj.position.clone().add(new V3(rand(-0.5, 0.5), 0.3, rand(-0.5, 0.5)))); }
       if (e.flyH > 160) { e.obj.visible = false; e.exploded = true; }
       break;
     }
-    case "shake": jitter = 0.22; lArmZ = -0.4; rArmZ = 0.4; setFace(e, "shocked"); if (T > 2) e.act = "idle"; break;
-    case "cry": jitter = 0.04; headX = 0.35 + Math.sin(T * 8) * 0.08; lArmX = rArmX = -1.9; lArmZ = 0.5; rArmZ = -0.5; break;
-    case "laugh": headX = -0.35 + Math.sin(T * 14) * 0.08; y = Math.abs(Math.sin(T * 14)) * 0.12; lArmX = rArmX = -0.4; torsoLean = -0.05; if (T > 2.5) e.act = "idle"; break;
-    case "talk": headX = Math.sin(T * 8) * 0.1; rArmX = -0.9 + Math.sin(T * 4) * 0.35; rArmZ = 0.2; if (T > 3) e.act = "idle"; break;
-    case "refuse": headY = Math.sin(T * 13) * 0.55 * Math.max(0, 1 - T / 1.6); lArmX = rArmX = -1.25; lArmZ = 0.75; rArmZ = -0.75; if (T > 2.2) e.act = "idle"; break;
-    case "point": rArmX = -1.55; headX = -0.05; if (T > 2.6) e.act = "idle"; break;
-    case "look": headX = -0.1; if (T > 1.5) e.act = "idle"; break;
+    case "shake": // hands up, knees knocking
+      if (e.emo !== "shocked") setFace(e, "shocked");
+      jitter = 0.045; crouch = 0.35; q.wx = 0.16; q.lA = q.rA = -1.15; q.lE = q.rE = -1.75; q.lAz = 0.28; q.rAz = -0.28; q.hy = Math.sin(T * 27) * 0.09; q.lf = [0.12, 0]; q.rf = [-0.12, 0]; if (T > 2) e.act = "idle"; break;
+    case "cry": { const sob = Math.max(0, Math.sin(T * 7)); q.wx = 0.3 + sob * 0.07; q.hx = 0.42; q.lA = q.rA = -1.3; q.lE = q.rE = -1.95; q.lAz = 0.3; q.rAz = -0.3; crouch = 0.14 + sob * 0.07; break; }
+    case "laugh": { const h = Math.sin(T * 15), swing = Math.sin(T * 2.4); q.wx = 0.1 - swing * 0.3; q.hx = -0.15 - swing * 0.2; q.lA = -0.55; q.lE = -1.5; q.lAz = 0.35; q.rA = swing > 0 ? -0.5 : -0.95; q.rE = swing > 0 ? -1.4 : -0.35; q.rAz = -0.2; crouch = 0.14 + h * 0.06; if (T > 2.4) e.act = "idle"; break; }
+    case "talk": { // hands take turns making the point
+      const turn = Math.sin(T * 1.9 + e.style), a = Math.max(0, turn), b = Math.max(0, -turn), pulse = Math.sin(T * 6.2);
+      q.rA = -0.15 - a * (0.75 + 0.18 * pulse); q.rE = -0.3 - a * (1.05 - 0.35 * pulse); q.rAz = 0.08 + a * 0.3; q.lA = -0.15 - b * (0.75 + 0.18 * pulse); q.lE = -0.3 - b * (1.05 - 0.35 * pulse); q.lAz = -0.08 - b * 0.3;
+      q.hx = Math.sin(T * 5.1) * 0.08; q.hz = turn * 0.07; q.wy = turn * 0.13; q.wx = 0.06; q.bx = turn * 0.07; if (T > 3) e.act = "idle"; break;
+    }
+    case "refuse": q.hy = Math.sin(T * 10) * 0.6 * clamp(1.7 - T, 0, 1); q.lA = -0.45; q.rA = -0.6; q.lE = q.rE = -1.35; q.lAz = 0.55; q.rAz = -0.55; q.wx = -0.07; q.bx = 0.08; if (T > 2.4) e.act = "idle"; break;
+    case "point": if (T < 0.16) { q.rA = 0.4; q.rE = -1.6; q.wy = 0.25; } else { q.rA = -1.55; q.rE = 0; q.wy = -0.22; q.hy = 0.15; q.lf = [L * 0.14, 0]; q.wx = 0.08; } q.lAz = -0.75; q.lEz = 1.35; if (T > 2.4) e.act = "idle"; break;
+    case "look": q.wx = 0.1; q.hx = -0.06; q.hz = 0.08; if (T > 1.5) e.act = "idle"; break;
+    case "hit": { // wind up, strike, recover; the other person reacts when it lands
+      if (T < 0.26) { q.wy = 0.65; q.rA = 0.55; q.rE = -2; q.lA = -0.9; q.lE = -1.3; crouch = 0.3; q.bz = -0.25; q.hy = -0.6; }
+      else if (T < 0.55) { q.wy = -0.6; q.rA = -1.6; q.rE = 0; q.lA = 0.4; q.lE = -1.5; q.bz = 0.7; q.lf = [-0.5, 0]; q.rf = [0.25, 0]; crouch = 0.25; q.hy = 0.5; }
+      q.stiff = 900;
+      if (T > 0.34 && e.land) { const o = ents[e.land]; e.land = null; if (o && !o.exploded) { cam.shake = 0.28; sparkle(o.obj.position.clone().add(new V3(0, 3, 0)), 10); if (playing) sfx("thud"); o.queue = []; if (o.kind === "char") { o.obj.rotation.y = yawTo(o, e.obj.position); startAction(o, "fall"); } else startAction(o, "shake"); } }
+      if (T > 0.95) { e.act = "idle"; e.t = 0; } break;
+    }
+    case "eat": {
+      if (T < 0.35) { q.lA = q.rA = -2.5; q.lAz = -0.5; q.rAz = 0.5; q.wx = -0.25; q.hx = -0.3; }
+      else if (T < 0.65) { q.lA = q.rA = -1.3; q.lE = q.rE = -0.7; q.wx = 0.6; q.bz = 1.3; q.lf = q.rf = [-0.4, 0]; crouch = 0.3; }
+      else { q.rA = -0.6; q.rE = -1.5; q.rAz = -0.3 + Math.sin(T * 9) * 0.15; q.wx = -0.1; q.hx = Math.sin(T * 13) * 0.07; }
+      q.stiff = 700;
+      if (T > 0.5 && e.land) { const o = ents[e.land]; e.land = null; if (o && !o.exploded) { o.queue = []; startAction(o, "vanish"); cam.shake = 0.25; if (playing) sfx("pop"); } }
+      if (T > 2.1) { e.act = "idle"; e.t = 0; } break;
+    }
+    case "hug": { const k = sm(T / 0.35); q.lA = q.rA = -1.35 * k; q.lAz = T < 0.3 ? -0.5 : 0.3; q.rAz = -q.lAz; q.lE = q.rE = -0.55 * k; q.wx = 0.14 * k; q.hz = (e.style % 2 ? 0.25 : -0.25) * k; q.wz = Math.sin(T * 3) * 0.05; if (T > 2.2) e.act = "idle"; break; }
     default: {
-      // idle: breathe, glance around now and then
-      lArmX = Math.sin(T * 1.8) * 0.06; rArmX = -lArmX;
-      e.idleT -= dt;
-      if (e.idleT < 0) { e.idleT = rand(2.5, 6); e.headYawT = Math.random() < 0.5 ? 0 : rand(-0.7, 0.7); }
-      headY = e.headYaw = e.headYaw + (e.headYawT - e.headYaw) * Math.min(1, dt * 4);
+      // idle: breathe, shift weight, and now and then do something small
+      const b = Math.sin(T * 1.9 + e.style), shift = Math.sin(T * 0.55 + e.style * 2);
+      q.bx = shift * 0.1; q.wz = -shift * 0.035; q.hz = shift * 0.04; q.wx = b * 0.012; q.lA = b * 0.03; q.rA = -b * 0.03; q.lE = q.rE = -0.16 + b * 0.03; q.lAz = -0.06 - b * 0.015; q.rAz = -q.lAz; crouch = 0.02 + b * 0.012;
+      if (!e.fallen && !e.sitting) {
+        e.idleT -= dt;
+        if (e.idleT < -2.4) { e.idleT = rand(1.8, 5); e.headYawT = Math.random() < 0.4 ? 0 : rand(-0.7, 0.7); e.idleKind = Math.floor(rand(0, 5)); }
+        if (e.idleT < 0) switch (e.idleKind) {
+          case 1: q.lAz = -0.8; q.rAz = 0.8; q.lEz = 1.45; q.rEz = -1.45; break; // hands on hips
+          case 2: q.rA = -2.3; q.rAz = -0.25; q.rE = -1.55 + Math.sin(T * 14) * 0.12; q.hz = -0.14; break; // scratch head
+          case 3: q.lA = -0.85; q.lE = -1.45; q.lAz = 0.35; q.hx = 0.3; q.hy = -0.25; break; // check the time
+        }
+        if (!e.faceTarget) q.hy += e.headYaw = e.headYaw + (e.headYawT - e.headYaw) * Math.min(1, dt * 3);
+        // extras stroll along their own sidewalk so the town feels lived in
+        if (playing && !e.in && /^t\d/.test(e.id) && e.beat < 0 && T > 1.5 + (e.style % 4) * 0.9) {
+          const g = new V3(clamp(e.obj.position.x + (e.style % 2 ? 1 : -1) * rand(10, 18), -85, 85), 0, e.obj.position.z); e.style++; e.t = 0;
+          if (!taken(g, e, 9)) { e.path = [{ p: g, in: null }]; e.top = 5.5; e.wait = 0.2; e.chase = null; e.arriveFace = null; e.arriveYaw = null; e.act = "walk"; e.amble = true; }
+        }
+      }
     }
   }
-  if (e.yawT != null && !moving(e)) turnToward(e, e.yawT, dt, 6);
-  if (e.faceTarget && e.act !== "walk" && e.act !== "run" && e.act !== "dance" && e.act !== "spin" && e.act !== "launch") {
-    if (e.faceTarget.exploded) e.faceTarget = null; else turnToward(e, yawTo(e, e.faceTarget.obj.position), dt, 6);
+  if (e.act !== "jump") e.crouch = Math.max(0, e.crouch - dt * 3.6);
+  crouch = Math.max(crouch, e.crouch);
+  const still = !moving(e) && !e.fallen;
+  if (e.yawT != null && still) turnToward(e, e.yawT, dt, 6, 5);
+  if (e.faceTarget && still && e.act !== "spin" && e.act !== "launch") {
+    if (e.faceTarget.exploded) e.faceTarget = null;
+    else { const to = yawTo(e, e.faceTarget.obj.position); q.hy += clamp(angDiff(e.obj.rotation.y, to), -0.9, 0.9); turnToward(e, to, dt, 6, 5); } // eyes first, then the body
   }
-  if (e.land > 0) { e.land -= dt; e.crouch = Math.max(e.crouch, e.land / 0.18 * 0.6); if (!e.jumping && e.act !== "jump") e.crouch = Math.max(0, e.crouch - dt * 4); }
-  if (e.act !== "fly" && e.act !== "launch" && !e.fallen) e.flyH = Math.max(0, e.flyH - dt * 6);
+  // turning on the spot takes little steps
+  const rate = angDiff(e.lastYaw ?? e.obj.rotation.y, e.obj.rotation.y) / Math.max(dt, 0.001); e.lastYaw = e.obj.rotation.y;
+  if (still && Math.abs(rate) > 0.7 && e.act !== "spin" && e.act !== "jump" && e.act !== "dance") { e.turnPh += dt * 2.4; const n = Math.sin(e.turnPh * TAU) * Math.min(1, Math.abs(rate) / 2.5); q.lf = [0, Math.max(0, n) * 0.35]; q.rf = [0, Math.max(0, -n) * 0.35]; crouch = Math.max(crouch, 0.06); }
+  if (e.act !== "fly" && e.act !== "launch") e.flyH = Math.max(0, e.flyH - dt * 9);
 
-  if (P.pose === "zombie" && ["walk", "run", "idle", "look"].includes(e.act)) { lArmX = -1.5 + Math.sin(T * 2.1) * 0.08; rArmX = -1.3 + Math.cos(T * 1.7) * 0.1; headY += Math.sin(T * 1.3) * 0.15; torsoLean += 0.06; }
-  if (P.hover) { y += P.hover + Math.sin(T * 2.2 + e.r) * 0.18; lLeg = rLeg = 0; if (moving(e)) torsoLean += 0.16; }
-  if (P.stiff && moving(e)) { lArmX *= 0.6; rArmX *= 0.6; }
-  if (P.tail) P.tail.rotation.y = Math.sin(performance.now() / 1000 * (moving(e) ? 7 : 2.2) + e.idleT0) * (moving(e) ? 0.28 : 0.2);
+  if (e.sitting) { q.fk = [-1.5, 0.3, -1.4, 0.15]; q.y = -(P.hipY - 0.5); crouch = 0; if (e.act === "idle" || e.act === "sit") { q.lA = q.rA = 0.55; q.lAz = -0.3; q.rAz = 0.3; q.wx = -0.12; } }
+  if (e.act === "sit") q.hy += Math.sin(T * 0.8) * 0.3;
+  if (e.fallen) { const a = e.fallA < 1.3; q.fk = a ? [-0.5, 0.7, -0.2, 0.4] : [-0.12, 0.25, 0.05, 0.1]; q.lAz = a ? -1.9 : -1.1; q.rAz = -q.lAz; q.lA = q.rA = a ? -0.8 : 0; q.hx = a ? 0.4 : -0.05; q.y = 0; crouch = 0; q.bx = q.wz = q.wy = 0; }
+  if (P.pose === "zombie" && ["walk", "run", "idle", "look"].includes(e.act) && !e.fallen) { q.lA = -1.5 + Math.sin(T * 2.1) * 0.08; q.rA = -1.25 + Math.cos(T * 1.7) * 0.1; q.lE = -0.1; q.rE = -0.25; q.lEz = q.rEz = 0; q.lAz = -0.05; q.rAz = 0.05; q.hz = 0.22 + Math.sin(T * 1.3) * 0.1; q.wx += 0.12; if (moving(e)) { q.rf[1] *= 0.25; q.wz += Math.sin(e.phase * TAU) * 0.12; } }
+  if (P.hover) { q.y += P.hover + Math.sin(T * 2.2 + e.style) * 0.18; if (moving(e)) { q.wx += 0.2; q.bx = Math.sin(e.phase * 2) * 0.15; } }
+  if (P.stiff) { q.lA *= 0.75; q.rA *= 0.75; q.wy *= 0.5; }
+  if (P.tail) { P.tail.rotation.y = Math.sin(performance.now() / 1000 * (moving(e) ? 7 : 2.2) + e.idleT0) * (moving(e) ? 0.28 : 0.2) - q.wy; }
   if (P.wings) for (const w of P.wings) w.rotation.y = w.userData.s * (e.act === "fly" || e.act === "launch" || e.act === "jump" ? 0.1 + Math.sin(T * 16) * 0.65 : 0.38 + Math.sin(T * 1.7) * 0.08);
-  if (P.cape) P.cape.rotation.x += ((moving(e) ? 0.42 : 0.03 + Math.sin(T * 1.6) * 0.02) - P.cape.rotation.x) * Math.min(1, dt * 5);
-  if (P.jaw) P.jaw.rotation.x += ((e.act === "talk" || e.act === "laugh" ? 0.12 + Math.abs(Math.sin(T * 11)) * 0.38 : P.jawOpen || 0.08) - P.jaw.rotation.x) * Math.min(1, dt * 16);
-  if (P.jelly) { const q = moving(e) ? Math.sin(e.phase * 1.1) * 0.16 : Math.sin(T * 2.6) * 0.045; e.body.scale.set(1 - q * 0.5, 1 + q - e.crouch * 0.35, 1 - q * 0.5); if (moving(e)) y += Math.max(0, Math.sin(e.phase * 1.1)) * 0.5; }
-  const k = Math.min(1, dt * 14);
-  const ease = (o, prop, v) => { o.rotation[prop] += (v - o.rotation[prop]) * k; };
-  const crouch = e.crouch * 0.35;
-  ease(P.lHip, "x", lLeg + (e.sitting ? -Math.PI / 2 : 0) - e.crouch * 0.5); ease(P.rHip, "x", rLeg + (e.sitting ? -Math.PI / 2 : 0) - e.crouch * 0.5);
-  ease(P.lSh, "x", lArmX); ease(P.rSh, "x", rArmX); ease(P.lSh, "z", lArmZ); ease(P.rSh, "z", rArmZ);
-  ease(P.headPiv, "x", headX); ease(P.headPiv, "y", headY);
-  const fallT = e.fallen ? -Math.PI / 2 : torsoLean;
-  e.body.rotation.x += (fallT - e.body.rotation.x) * Math.min(1, dt * (e.fallen ? 7 : 10));
-  e.body.position.set(jitter ? rand(-jitter, jitter) : 0, y - crouch + (e.sitting ? -1.9 : 0) + (e.fallen ? 0.5 * Math.min(1, -e.body.rotation.x / 1.5) : 0), 0);
+  if (P.cape) P.cape.rotation.x += ((moving(e) ? 0.42 + Math.sin(e.phase * TAU * 2) * 0.07 : 0.03 + Math.sin(T * 1.6) * 0.02) - P.cape.rotation.x) * Math.min(1, dt * 5);
+  if (P.jaw) P.jaw.rotation.x += ((e.act === "talk" || e.act === "laugh" ? 0.12 + Math.abs(Math.sin(T * 11)) * 0.38 : e.act === "eat" ? (T < 0.5 ? 0.75 : Math.abs(Math.sin(T * 12)) * 0.3) : P.jawOpen || 0.08) - P.jaw.rotation.x) * Math.min(1, dt * 16);
+  if (P.jelly) { const h = moving(e) ? Math.sin(e.phase * TAU) : 0, s = moving(e) ? h * 0.16 : Math.sin(T * 2.6) * 0.045; e.body.scale.set(1 - s * 0.5, 1 + s - crouch * 0.35, 1 - s * 0.5); q.y = Math.max(q.y, 0) + Math.max(0, h) * 0.7; }
+  if (P.hover || P.jelly) { crouch = 0; q.bz *= 0.5; }
+
+  const put = (key, o, prop, v) => { // a slightly loose spring per joint
+    const s = e.springs[key] || (e.springs[key] = { x: o.rotation[prop], v: 0 }), K = q.stiff, C = 1.55 * Math.sqrt(K), n = Math.max(1, Math.ceil(dt / 0.009)), h = dt / n;
+    for (let i = 0; i < n; i++) { s.v += (K * (v - s.x) - C * s.v) * h; s.x += s.v * h; }
+    o.rotation[prop] = s.x;
+  };
+  put("lA", P.lSh, "x", q.lA); put("rA", P.rSh, "x", q.rA); put("lAz", P.lSh, "z", q.lAz); put("rAz", P.rSh, "z", q.rAz);
+  if (P.lElb) { put("lE", P.lElb, "x", q.lE); put("lEz", P.lElb, "z", q.lEz); } if (P.rElb) { put("rE", P.rElb, "x", q.rE); put("rEz", P.rElb, "z", q.rEz); }
+  put("hx", P.headPiv, "x", q.hx); put("hy", P.headPiv, "y", clamp(q.hy, -1.15, 1.15)); put("hz", P.headPiv, "z", q.hz);
+  put("wx", P.waist, "x", q.wx); put("wy", P.waist, "y", q.wy); put("wz", P.waist, "z", q.wz);
+
+  const ez = (key, v, k) => e.soft[key] = (e.soft[key] ?? v) + (v - (e.soft[key] ?? v)) * Math.min(1, dt * k);
+  const drop = ez("drop", crouch * L * 0.36, 26), by = e.jumping || moving(e) ? q.y : ez("y", q.y, 12); if (e.jumping || moving(e)) e.soft.y = q.y;
+  const bx = ez("bx", q.bx, 14), bz = ez("bz", q.bz, 20), legK = Math.min(1, dt * (moving(e) ? 40 : 18)), low = drop - Math.min(0, e.sitting ? 0 : by);
+  [["lHip", "lKnee", q.lf, 0], ["rHip", "rKnee", q.rf, 2]].forEach(([hip, knee, [z, lift], i]) => {
+    let a, b;
+    if (q.fk) { a = q.fk[i]; b = q.fk[i + 1]; }
+    else { // two-bone reach: put the foot where it belongs and let the knee follow
+      const tz = z - bz, ty = L - low - lift, d = clamp(Math.hypot(tz, ty), L * 0.3, L * 0.9995), bend = P[knee] ? 2 * Math.acos(d / L) : 0;
+      a = -Math.atan2(tz, ty) - bend / 2; b = bend;
+      if (!P[knee]) P[hip].position.y = P.hipY + Math.min(0.5, lift * 0.6 + drop);
+    }
+    P[hip].rotation.x += (a - P[hip].rotation.x) * legK; P[hip].rotation.z += (Math.atan2(-bx, L) * (q.fk ? 0 : 1) - P[hip].rotation.z) * legK;
+    if (P[knee]) P[knee].rotation.x += (b - P[knee].rotation.x) * legK;
+  });
+  // topple like something heavy: slow at first, then a thump and a small bounce
+  if (e.fallen) { e.fallV += (4 + e.fallA * 22) * dt; e.fallA += e.fallV * dt; if (e.fallA > Math.PI / 2) { e.fallA = Math.PI / 2; if (e.fallV > 3) { if (playing) sfx("thud"); cam.shake = Math.max(cam.shake, 0.1); } e.fallV = e.fallV > 2 ? -e.fallV * 0.22 : 0; } }
+  else { e.fallV = 0; e.fallA += (0 - e.fallA) * Math.min(1, dt * 7); }
+  e.body.rotation.x = -e.fallA; e.body.rotation.y = q.by;
+  e.body.position.set(bx + (jitter ? rand(-jitter, jitter) : 0), by - drop + Math.sin(e.fallA) * 0.5, bz);
   e.obj.position.y = e.flyH + (e.in ? 0.2 : 0);
   const rm = e.in && e.act === "launch" && ents[e.in];
   if (rm && !e.brokeRoof && e.flyH > rm.h - 6) { // straight through the roof
@@ -1637,6 +1781,10 @@ function focusPoint() {
   const e = cam.focus && ents[cam.focus];
   if (e && !e.exploded && e.obj.visible) return { p: e.obj.position.clone(), h: e.h * (e.obj.scale.x / e.baseScale), e };
   if (e && e.exploded) return { p: e.obj.position.clone(), h: 4, e: null };
+  if (playing && cam.group && cam.group.length) { // stay with the group as it moves
+    const on = cam.group.filter(o => !o.exploded && o.obj.visible && !o.in);
+    if (on.length) { const m = new V3(); on.forEach(o => m.add(o.obj.position)); m.divideScalar(on.length); m.y = 0; castCenter.lerp(m, 0.04); }
+  }
   return { p: castCenter.clone(), h: 4, e: null };
 }
 // Is there a building between the camera and what it's looking at?
@@ -1645,11 +1793,13 @@ function blocked(pos, look, skip) {
   for (const e of Object.values(ents)) {
     if (e === skip || e.id === home || e.exploded || !e.obj.visible || e.flyH > 1) continue;
     const person = e.kind === "char", thin = person || ["lamp", "sign", "fence", "bench", "rock", "fountain", "pool", "campfire"].includes(e.spec.type);
-    const r = person ? 1.3 : thin ? 0.8 : e.r * (e.spec.type === "castle" ? 1.12 : 0.85) + 0.8, c = e.obj.position, h = e.h + 1.2;
+    const r = person ? 1.3 : thin ? 0.8 : e.r * (e.spec.type === "castle" ? 1.12 : 0.85) + 0.8, c = e.obj.position, h = e.h + 1.2, room = !person && ROOMS[e.spec.type], ry = e.obj.rotation.y, co = Math.cos(ry), si = Math.sin(ry), sc = e.baseScale;
     for (let i = 0; i <= 14; i++) {
       const k = i / 14; if (k > (person ? 0.75 : 0.9)) break; // sample from the camera toward the subject
       const x = pos.x + (look.x - pos.x) * k, y = pos.y + (look.y - pos.y) * k, z = pos.z + (look.z - pos.z) * k;
-      if (y < h && Math.hypot(x - c.x, z - c.z) < r) return true;
+      if (y > h) continue;
+      const dx = x - c.x, dz = z - c.z;
+      if (room ? Math.abs(dx * co - dz * si) < (room[0] / 2 + 1.2) * sc && Math.abs(dx * si + dz * co) < (room[1] / 2 + 1.2) * sc : Math.hypot(dx, dz) < r) return true;
     }
   }
   return false;
@@ -1692,7 +1842,7 @@ function rawCam() {
     look.copy(townCenter).add(new V3(0, 3, 0));
     return { pos, look };
   }
-  let charA = e && e.kind === "char" ? e.obj.rotation.y : null, front = e && e.kind === "prop" ? e.obj.rotation.y + cam.a * 0.5 : cam.a;
+  let charA = e && e.kind === "char" ? e.yawT ?? e.obj.rotation.y : null, front = e && e.kind === "prop" ? e.obj.rotation.y + cam.a * 0.5 : cam.a;
   let inRoom = e && e.kind === "char" && e.in && ents[e.in];
   if (inRoom && e.act !== "launch" && e.path.length && e.path[e.path.length - 1].in !== inRoom.id) { // on the way out: wait for them outside the door
     p = loc(inRoom, 0, FRONT[inRoom.spec.type] + 1.5); charA = inRoom.spec.rot || 0; inRoom = null;
@@ -1706,7 +1856,7 @@ function rawCam() {
     cam.inside = inRoom.id;
     const [W, D] = ROOMS[inRoom.spec.type], ry = inRoom.spec.rot || 0, others = Object.values(ents).filter(o => o !== e && o.kind === "char" && o.in === e.in && !o.exploded);
     const mate = others.filter(o => !moving(o)).sort((x, y) => x.obj.position.distanceTo(p) - y.obj.position.distanceTo(p))[0];
-    const facing = Math.sin(e.obj.rotation.y - ry), cx = Math.min(W / 2 - 1.7, 6.2), cz = D / 2 - 1.6;
+    const facing = Math.sin(e.obj.rotation.y - ry), cx = Math.min(W / 2 - 1.9, 8.2), cz = D / 2 - 1.6;
     if (cam.cut || cam.corner == null) { // the corner that sees their face and has nobody standing in the way
       const last = e.path && e.path.length ? e.path[e.path.length - 1] : null, end = last && last.in === inRoom.id ? last.p : p, aim = mate ? mate.obj.position : end;
       const score = x => {
@@ -1730,6 +1880,12 @@ function rawCam() {
   }
   switch (cam.shot) {
     case "close": {
+      const mate = e && e.kind === "char" && e.faceTarget && e.faceTarget.kind === "char" && !e.faceTarget.exploded && !e.faceTarget.in ? e.faceTarget.obj.position : null, sep = mate ? Math.hypot(mate.x - p.x, mate.z - p.z) : 99;
+      if (sep < 11 && !moving(e)) { // two people face to face: film them side on, both in frame
+        const dir = Math.atan2(mate.x - p.x, mate.z - p.z); if (cam.cut || !cam.side) cam.side = Math.cos(dir + 1.2) * (p.z > 0 ? -1 : 1) >= 0 ? 1 : -1;
+        const a = dir + cam.side * 1.15, R = (sep + 5) / (2 * Math.tan(26 * Math.PI / 180) * camera.aspect) * (1 - Math.min(0.1, T * 0.02)), m = p.clone().lerp(mate, 0.5);
+        pos.set(m.x + Math.sin(a) * R, 5.2, m.z + Math.cos(a) * R); look.set(m.x, 3, m.z); break;
+      }
       const a = charA != null ? charA + 0.4 : front;
       const dist = (charA != null ? 14 : 10 + e_r(e) + h * 0.7) * (1 - Math.min(0.15, T * 0.025));
       pos.set(Math.sin(a) * dist, h * 0.8 + 1.8, Math.cos(a) * dist).add(p);
@@ -1745,14 +1901,15 @@ function rawCam() {
       break;
     }
     case "aerial": {
-      const R = e ? 30 : clamp(castRadius * 1.1 + 8, 32, 44);
+      const R = e ? 30 : clamp(castRadius * 1.1 + 8, 36, 56);
       const a = cam.a + T * 0.06;
       pos.set(Math.sin(a) * R * 0.95, R * 0.95 + 6 - T * 0.8, Math.cos(a) * R * 0.95).add(p);
       look.copy(p).add(new V3(0, h * 0.4, 0));
       break;
     }
     case "orbit": {
-      const a = cam.a + T * 0.4;
+      if (cam.cut || cam.orb == null) cam.orb = charA != null ? charA - 0.55 : cam.a; // start on the face and drift round
+      const a = cam.orb + T * (charA != null ? 0.25 : 0.4);
       const R = charA != null ? 17 : 12 + e_r(e) + h * 0.7;
       pos.set(Math.sin(a) * R, h * 0.6 + 5, Math.cos(a) * R).add(p);
       look.copy(p).add(new V3(0, h * 0.55, 0));
@@ -1760,14 +1917,14 @@ function rawCam() {
     }
     case "showcase": {
       const a = cam.a + performance.now() / 1000 * 0.07;
-      const R = Math.min(townRadius, 60) * 0.95 + 14;
+      const R = Math.min(townRadius, 62) * 0.95 + 14;
       pos.set(Math.sin(a) * R, Math.max(R * 0.62, tallest + 12), Math.cos(a) * R).add(castCenter);
       look.copy(castCenter).add(new V3(0, 2, 0));
       break;
     }
     default: {
       const a = cam.a + T * 0.035;
-      const R = (e ? (e.kind === "char" ? 24 : 16 + e.r * 1.3 + h * 0.6) : clamp(castRadius * 1.2 + 12, 28, 46)) * (1 - Math.min(0.12, T * 0.02));
+      const R = (e ? (e.kind === "char" ? 24 : 16 + e.r * 1.3 + h * 0.6) : clamp(castRadius * 1.2 + 12, 32, 52)) * (1 - Math.min(0.12, T * 0.02));
       pos.set(Math.sin(a) * R, R * 0.5 + 2, Math.cos(a) * R).add(p);
       look.copy(p).add(new V3(0, h * 0.45, 0));
     }
@@ -1778,7 +1935,9 @@ function rawCam() {
 function updateCamera(dt) {
   const d = desiredCam();
   if (cam.cut) { cam.pos.copy(d.pos); cam.look.copy(d.look); cam.cut = false; }
-  else { const k = 1 - Math.exp(-dt * (cam.manual ? 10 : 3.2)); cam.pos.lerp(d.pos, k); cam.look.lerp(d.look, cam.inside ? 1 - Math.exp(-dt * 9) : k); }
+  else { const fe = cam.focus && ents[cam.focus], k = 1 - Math.exp(-dt * (cam.manual ? 10 : 3.2 + (fe && moving(fe) ? fe.speed * 0.35 : 0))); // keep pace with runners
+    cam.pos.lerp(d.pos, k); cam.look.lerp(d.look, cam.inside ? 1 - Math.exp(-dt * 9) : k); }
+  sun.target.position.set(Math.round(cam.look.x / 6) * 6, 0, Math.round(cam.look.z / 6) * 6); sun.position.copy(sun.target.position).add(sunOff);
   camera.position.copy(cam.pos);
   if (cam.shake > 0) { cam.shake = Math.max(0, cam.shake - dt); const s = cam.shake * 0.8; camera.position.add(new V3(rand(-s, s), rand(-s, s), rand(-s, s))); }
   camera.lookAt(cam.look);
@@ -1883,7 +2042,7 @@ const PANTS = ["#3fae3f", "#22314f", "#5a3e2b", "#2b2b2b", "#1e6fd9", "#7a7a7a"]
 const SKINS = ["#f5cd30", "#f3c9a0", "#d9a273", "#a8714a", "#6b4529", "#f5cd30"];
 
 function normalize(raw) {
-  const out = { v: 2, title: "", environment: {}, props: [], characters: [], beats: [] };
+  const out = { v: 3, title: "", environment: {}, props: [], characters: [], beats: [] };
   raw = raw && typeof raw === "object" ? raw : {};
   out.title = String(raw.title || "In This Town").slice(0, 60);
   const env = raw.environment || {};
@@ -1891,13 +2050,13 @@ function normalize(raw) {
   const used = new Set();
   const uid = (id, pre, i) => { let s = String(id || pre + i).replace(/[^\w-]/g, "").slice(0, 24) || pre + i; while (used.has(s)) s += "x"; used.add(s); return s; };
   const col = (c, d) => (typeof c === "string" && HEX.test(c) ? c : d);
-  const num = (v, d, m = 100) => (Number.isFinite(+v) ? clamp(+v, -m, m) : d);
+  const num = (v, d, m = 135) => (Number.isFinite(+v) ? clamp(+v, -m, m) : d);
 
-  (Array.isArray(raw.props) ? raw.props : []).slice(0, 45).forEach((p, i) => {
+  (Array.isArray(raw.props) ? raw.props : []).slice(0, 64).forEach((p, i) => {
     if (!p) return;
     let type = String(p.type || "").toLowerCase();
     if (!PROP_TYPES.includes(type)) type = /store|bakery|cafe|restaurant|market/.test(type) ? "shop" : /tree|bush/.test(type) ? "tree" : "building";
-    out.props.push({ id: uid(p.id, "p", i), type, x: num(p.x, rand(-30, 30)), z: num(p.z, rand(-30, 30), 75), color: col(p.color, null), label: p.label ? String(p.label).slice(0, 22) : "", scale: ROOMS[type] ? clamp(+p.scale || 1, 1, 1.5) : clamp(+p.scale || 1, 0.5, 2), rot: Number.isFinite(+p.rot) ? +p.rot : 0 });
+    out.props.push({ id: uid(p.id, "p", i), type, x: num(p.x, rand(-30, 30)), z: num(p.z, rand(-30, 30), 100), color: col(p.color, null), label: p.label ? String(p.label).slice(0, 22) : "", scale: ROOMS[type] ? clamp(+p.scale || 1, 1, 1.5) : clamp(+p.scale || 1, 0.5, 2), rot: Number.isFinite(+p.rot) ? +p.rot : 0 });
   });
   (Array.isArray(raw.characters) ? raw.characters : []).slice(0, 10).forEach((c, i) => {
     if (!c) return;
@@ -1907,17 +2066,17 @@ function normalize(raw) {
   });
   if (!out.characters.length) out.characters.push({ id: uid("c1", "c", 0), name: "Bob", skin: "#f5cd30", shirt: "#1e6fd9", pants: "#3fae3f", hat: "none", face: "happy", x: 0, z: 8 });
 
-  // street: road to |z| 7, sidewalk to 11, then building fronts
+  // street: road, sidewalk, then building fronts
   const road = out.environment.road, sizeR = p => (PROP_R[p.type] || 2) * p.scale;
-  const curb = p => p.type === "car" ? 0 : ["lamp", "bench", "sign", "crate"].includes(p.type) ? 11.6 : 12.2 + (FRONT[p.type] || PROP_R[p.type] || 2) * p.scale;
-  for (const p of out.props) if (road) { if (p.type === "car") { if (Math.abs(p.z) < 7) p.z = p.z >= 0 ? 3.6 : -3.6; } else if (Math.abs(p.z) < curb(p)) p.z = (p.z >= 0 ? 1 : -1) * curb(p); }
+  const curb = p => p.type === "car" ? 0 : ["lamp", "bench", "sign", "crate"].includes(p.type) ? WALK + 0.8 : LINE - 0.2 + (FRONT[p.type] || PROP_R[p.type] || 2) * p.scale;
+  for (const p of out.props) if (road) { if (p.type === "car") { if (Math.abs(p.z) < ROAD) p.z = p.z >= 0 ? 5 : -5; } else if (Math.abs(p.z) < curb(p)) p.z = (p.z >= 0 ? 1 : -1) * curb(p); }
   for (let iter = 0; iter < 30; iter++) for (let i = 0; i < out.props.length; i++) for (let j = 0; j < i; j++) {
-    const a = out.props[i], b = out.props[j], need = sizeR(a) + sizeR(b);
+    const a = out.props[i], b = out.props[j], need = (sizeR(a) + sizeR(b)) * 1.08;
     let dx = a.x - b.x; const dz = a.z - b.z, d = Math.hypot(dx, dz) || 0.01;
     if (d >= need) continue;
     if (road) { // slide apart along the street so fronts stay lined up
       const gap = Math.sqrt(Math.max(0, need * need - dz * dz)) - Math.abs(dx), dir = dx >= 0 ? 1 : -1;
-      a.x = clamp(a.x + dir * gap * 0.55, -130, 130); b.x = clamp(b.x - dir * gap * 0.55, -130, 130);
+      a.x = clamp(a.x + dir * gap * 0.55, -150, 150); b.x = clamp(b.x - dir * gap * 0.55, -150, 150);
     } else { const k = (need - d) / d * 0.55; a.x += dx * k; a.z += dz * k; b.x -= dx * k; b.z -= dz * k; }
   }
   // people start well apart, out in the open (or behind the counter of the place they work)
@@ -1926,8 +2085,8 @@ function normalize(raw) {
     let moved = false;
     for (const c of free) {
       for (const p of out.props) { const r = sizeR(p) * (FRONT[p.type] ? 0.8 : 1) + 1.8, dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz) || 0.01; if (d < r) { c.x += dx / d * (r - d); c.z += dz / d * (r - d); moved = true; } }
-      for (const o of free) if (o !== c) { const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz); if (d < 6.5) { const k = (6.5 - d) * 0.5, a = d < 0.1 ? iter : Math.atan2(dz, dx); c.x += Math.cos(a) * k; c.z += Math.sin(a) * k * (road ? 0.5 : 1); o.x -= Math.cos(a) * k; moved = true; } }
-      if (road) c.z = clamp(c.z, -10.5, 10.5);
+      for (const o of free) if (o !== c) { const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz); if (d < 13) { const k = (13 - d) * 0.5, a = d < 0.1 ? iter : Math.atan2(dz, dx); c.x += Math.cos(a) * k; c.z += Math.sin(a) * k * (road ? 0.5 : 1); o.x -= Math.cos(a) * k; moved = true; } }
+      if (road) c.z = clamp(c.z, -14, 14);
     }
     if (!moved) break;
   }
@@ -1980,7 +2139,7 @@ const VERBS = [
   [/ran away|runs? away|ran off|escaped?|\bfle[ed]+\b|ran from|runs? from/g, "flee"],
   [/moved away|walked (away|off)|left town|\bleaves\b|\bleft\b(?! (side|hand|arm|foot))|walked out|went outside|came out|stepped out/g, "leave"],
   [/\bran\b|\bruns?\b|sprint\w*|\bchas\w+|\brush\w*/g, "run"],
-  [/\bwalk(s|ed|ing)?\b|\bwent\b(?! (crazy|quiet|silent|wild|viral))|\bgo(es)? (to|in|home)\b|\bcame (to|in|over)\b|\bvisit\w*|\benter(s|ed)?\b|\bheaded\b|\bfollow(s|ed)?\b|\barrived (at|in)\b|\bhugg?(s|ed)?\b|\bsneaks?\b|\bsnuck\b|\bmoved (to|in|into)\b|\brobb?(ed|s)\b|\bbroke into\b/g, "walk"],
+  [/\bwalk(s|ed|ing)?\b|\bwent\b(?! (crazy|quiet|silent|wild|viral))|\bgo(es)? (to|in|home)\b|\bcame (to|in|over)\b|\bvisit\w*|\benter(s|ed)?\b|\bheaded\b|\bfollow(s|ed)?\b|\barrived (at|in)\b|\bhugg?(s|ed)?\b|\bmeets?\b|\bmet\b|\bsneaks?\b|\bsnuck\b|\bmoved (to|in|into)\b|\brobb?(ed|s)\b|\bbroke into\b/g, "walk"],
   [/\bpunch\w*|\bpush(ed|es)?\b|\bslap\w*|\bhits?\b|\bkick\w*|knocked (out|over|down)|\btackle\w*|\battack\w*|\bgrabb\w*|\bbit\b|\bbites?\b|\bsmash\w*/g, "hit"],
   [/\bate\b|\beats?\b|\bswallow\w*|\bgobbl\w*/g, "eat"],
   [/\bdanc\w+/g, "dance"],
@@ -2033,7 +2192,7 @@ function quickStage(script, envText, notes) {
   if (!names.length && !beasts.length) names.push("Bob");
   const hats = { King: "crown", Queen: "crown", Baker: "chef", Chef: "chef", Police: "helmet", Cop: "helmet", Mayor: "tophat" };
   // spread over both sidewalks and the road, never in a clump
-  const MARKS = [[-5, 3], [7, -3.5], [-15, -8.8], [16, 8.8], [-24, 8.6], [26, -8.8], [1, 9.2], [-34, -8.6], [36, 8.6]];
+  const MARKS = [[-7, 4], [17, -5], [-25, -13], [31, 13], [-43, 12.8], [47, -12.8], [3, -13.4], [-20, 13], [-62, -12.6], [64, 12.8], [12, 13]];
   const characters = names.map((n, i) => ({ id: "c" + (i + 1), name: n, shirt: SHIRTS[i % SHIRTS.length], pants: PANTS[i % PANTS.length], skin: i === 0 ? "#f5cd30" : pick(SKINS), hat: hats[n] || (i && Math.random() < 0.25 ? "cap" : "none"), ...(i === 0 && n === "Bob" ? {} : randHair()), ...(/^(Queen|Grandma)$/.test(n) ? { hair: n === "Queen" ? "long" : "bun", hairColor: n === "Queen" ? "#b5762f" : "#d9d9de" } : n === "Grandpa" ? { hair: "none" } : {}), x: MARKS[i][0], z: MARKS[i][1] }));
   beasts.slice(0, 5).forEach((b, i) => { const m = MARKS[(names.length + i + 1) % MARKS.length]; characters.push({ id: "m" + i, name: b.name, kind: b.kind, re: b.re, x: m[0], z: m[1] }); });
   const crowd = /everyone|everybody|people|whole town|nobody|no one|all the/i.test(script);
@@ -2050,16 +2209,16 @@ function quickStage(script, envText, notes) {
     [/tower|skyscraper/, "tower", "", /\b(tower|skyscraper)\b/g], [/\bcars?\b|\bdr[io]ve|traffic/, "car", "", /\bcar\b/g],
   ];
   // two rows of lots facing the street, filled outward from the middle
-  const edge = { "1": [-6, -6], "-1": [5, 5] };
+  const edge = { "1": [-8, -8], "-1": [7, 7] };
   const lot = (type, side, extra) => {
-    const r = PROP_R[type] || 3, E = edge[side], fresh = E[0] === E[1], right = fresh || Math.abs(E[1]) <= Math.abs(E[0]), gap = 2.2;
+    const r = PROP_R[type] || 3, E = edge[side], fresh = E[0] === E[1], right = fresh || Math.abs(E[1]) <= Math.abs(E[0]), gap = 6;
     const x = fresh ? E[0] : right ? E[1] + gap + r : E[0] - gap - r;
     if (fresh) { E[0] = x - r; E[1] = x + r; } else if (right) E[1] = x + r; else E[0] = x - r;
-    return add(type, x, side * (12.4 + (FRONT[type] || r)), extra);
+    return add(type, x, side * (LINE + (FRONT[type] || r)), extra);
   };
   const keyProps = []; let slot = 0;
   for (const [re, type, label, place, staff] of kw) if (re.test(all) && (label !== "POLICE" || !/police officer/.test(all) || slot < 4)) {
-    const p = type === "car" ? add("car", 20 + slot * 3, slot % 2 ? 3.6 : -3.6) : lot(type, slot % 2 ? -1 : 1, { label });
+    const p = type === "car" ? add("car", 24 + slot * 3, slot % 2 ? 5 : -5) : lot(type, slot % 2 ? -1 : 1, { label });
     keyProps.push({ place, p });
     const worker = characters.find(c => !c.in && (c.name === staff || (staff === "Cop" && c.name === "Police") || (staff === "Chef" && type === "shop" && c.name === "Chef")));
     if (worker && ROOMS[type]) worker.in = p.id;
@@ -2067,14 +2226,14 @@ function quickStage(script, envText, notes) {
   }
   const filler = env.ground === "sand" ? ["palm", "house", "cactus", "house"] : env.ground === "snow" ? ["pine", "house", "snowman", "house"] : env.ground === "asphalt" ? ["tower", "building", "tower", "shop"] : env.ground === "lava" ? ["rock", "volcano", "rock"] : ["house", "tree", "house", "tree"];
   let fi = 0;
-  for (const side of [1, -1]) while (Math.min(-edge[side][0], edge[side][1]) < 62) {
+  for (const side of [1, -1]) while (Math.min(-edge[side][0], edge[side][1]) < 88) {
     const t = filler[fi++ % filler.length];
     const pr = lot(t, side, { color: t === "house" ? pick(["#ffd23e", "#8fd0ff", "#ff9d9d", "#b6e38a", "#ffffff", "#ffb066"]) : null, label: t === "shop" ? pick(["CAFE", "TOYS", "BOOKS"]) : "" });
     if (t === "house" && !keyProps.some(k => k.home)) keyProps.push({ home: true, place: /\b(house|home)\b/g, p: pr });
   }
-  for (const side of [1, -1]) for (let x = -48; x <= 48; x += 24) add("lamp", x + side * 6, side * 11.6);
-  for (let i = 0; i < 12; i++) { const t = env.ground === "sand" ? "palm" : env.ground === "snow" ? "pine" : env.ground === "lava" ? "rock" : "tree"; add(t, rand(-70, 70), (i % 2 ? -1 : 1) * rand(40, 60)); }
-  if (!/\b(volcano)\b/.test(all) || slot < 3) add("sign", -18, 11.6, { label: "WELCOME" });
+  for (const side of [1, -1]) for (let x = -75; x <= 75; x += 30) add("lamp", x + side * 7, side * (WALK + 0.8));
+  for (let i = 0; i < 16; i++) { const t = env.ground === "sand" ? "palm" : env.ground === "snow" ? "pine" : env.ground === "lava" ? "rock" : "tree"; add(t, rand(-100, 100), (i % 2 ? -1 : 1) * rand(52, 80)); }
+  if (!/\b(volcano)\b/.test(all) || slot < 3) add("sign", -18, WALK + 0.8, { label: "WELCOME" });
 
   const sents = splitSentences(script);
   const faceKw = [[/angry|\bmad\b|furious|rage/, "angry"], [/\bsad\b|lonely/, "sad"], [/shock|scared|surpris|gasp|afraid|terrified/, "shocked"], [/\bcool\b|\brich\b|swag/, "cool"], [/happy|smil/, "happy"]];
@@ -2126,7 +2285,7 @@ function quickStage(script, envText, notes) {
           const chase = /chas/.test(v.text) && objC;
           if (chase) act(objC.id, v.act === "run" ? "flee" : "leave");
           who.forEach(c => {
-            if (objC && !(to && obj.p)) { act(c.id, v.act, objC.id, chase ? 350 : 0); if (/hug/.test(v.text)) faces[c.id] = faces[objC.id] = "happy"; }
+            if (objC && !(to && obj.p)) { act(c.id, /hug/.test(v.text) ? "hug" : v.act, objC.id, chase ? 350 : 0); if (/hug/.test(v.text)) faces[c.id] = faces[objC.id] = "happy"; }
             else if (to && ROOMS[to.type] && (/\b(in|into|inside|enter\w*|visit\w*|home)\b/.test(link + (obj ? low.slice(obj.i, obj.end) : "")) || /went|rob|broke/.test(v.text))) act(c.id, c.in === to.id ? "look" : "enter", to.id);
             else act(c.id, v.act, to ? to.id : null);
           });
@@ -2134,8 +2293,8 @@ function quickStage(script, envText, notes) {
         }
         case "leave": who.forEach(c => act(c.id, c.in || to || /out/.test(v.text) ? "exit" : "leave")); break;
         case "flee": who.forEach(c => act(c.id, "flee", objC ? objC.id : to ? to.id : null)); break;
-        case "hit": who.forEach(c => act(c.id, objC ? "run" : "point", objC ? objC.id : null)); if (objC) { act(objC.id, "fall", null, 1900); faces[who[0]?.id] = "angry"; } break;
-        case "eat": if (objC) { who.forEach(c => act(c.id, "run", objC.id)); faces[objC.id] = "shocked"; act(objC.id, "vanish", null, 1900); } break;
+        case "hit": who.forEach((c, k) => act(c.id, objC ? (k ? "run" : "hit") : "point", objC ? objC.id : null)); if (objC) faces[who[0]?.id] = "angry"; break;
+        case "eat": if (objC) { who.forEach((c, k) => act(c.id, k ? "run" : "eat", objC.id)); faces[objC.id] = "shocked"; } break;
         case "explode": if (to && !before.some(m => m.c)) act(to.id, "explode"); else if (to) { who.forEach(c => act(c.id, "point", to.id)); act(to.id, "explode", null, 700); } else who.forEach(c => act(c.id, "explode")); break;
         case "jump": case "wave": case "dance": case "laugh": case "shake": case "look": case "point": case "bounce":
           // aimed at someone: the person named, or for a crowd, the nearest neighbour
@@ -2573,6 +2732,8 @@ function applyBeatInstant(b) {
     }
     if (a.do === "appear") e.obj.scale.setScalar(e.baseScale);
     if (a.do === "vanish") e.obj.visible = false;
+    const o = a.to && ents[a.to]; if (a.do === "hit" && o && o.kind === "char") startAction(o, "fall"); if (a.do === "eat" && o) o.obj.visible = false;
+    if (CLOSE.includes(a.do)) { e.act = "idle"; e.land = null; }
   }
 }
 async function runBeat(i, my, clip) {
@@ -2582,9 +2743,18 @@ async function runBeat(i, my, clip) {
   // last line's party is over: stop dancing or crying unless this line says otherwise
   for (const e of Object.values(ents)) { e.queue = []; if (e.act === "dance" || e.act === "cry") { e.act = "idle"; e.t = 0; } if (!moving(e)) e.faceTarget = null; }
   for (const [id, f] of Object.entries(b.faces || {})) setFace(ents[id], f);
+  // anyone with somewhere to go sets off right on the cut
+  const begun = new Set(), seen = new Set(); eliding = true; elided = false;
+  for (const a of b.actions) { const e = ents[a.who]; if (seen.has(a.who)) continue; seen.add(a.who); if (!e || e.kind !== "char" || a.delay || !(TRIPS.includes(a.do) || CLOSE.includes(a.do) || a.do === "talk")) continue; begun.add(a); perform(e, a, i); if (moving(e) && !e.speed) e.wait = 0.12 + Math.min(begun.size, 6) * 0.09; }
+  eliding = false; const skipped = elided;
+  for (const a of b.actions) { const e = ents[a.who]; if (e && !a.to && !e.exploded && e.act === "idle" && EMOTE.includes(a.do)) openSide(e); }
+  // group shots frame the people in this line, wherever they are by now
+  const here = Object.values(ents).filter(e => e.kind === "char" && !e.exploded && e.obj.visible && !e.in), doing = here.filter(e => b.actions.some(a => a.who === e.id)), cast = doing.length ? doing : here;
+  if (cast.length) { castCenter.set(0, 0, 0); cast.forEach(e => castCenter.add(e.obj.position)); castCenter.divideScalar(cast.length); castCenter.y = 0; castRadius = Math.max(10, ...cast.map(e => e.obj.position.distanceTo(castCenter))); }
+  cam.group = cast;
   const prevShot = cam.shot, prevFocus = cam.focus;
   cam.shot = b.shot; cam.focus = b.focus; cam.beatT = 0;
-  if (prevShot !== b.shot || prevFocus !== b.focus || i === 0) { cam.a = rand(-0.9, 0.9);
+  if (prevShot !== b.shot || prevFocus !== b.focus || i === 0 || skipped) { cam.a = rand(-0.9, 0.9);
     // someone walking to a building: film from the street side so the door stays in view
     const trip = b.actions.find(a => ["walk", "run", "enter"].includes(a.do) && a.to && ents[a.to]?.kind === "prop");
     if (spec.environment.road && (!b.focus || b.actions.some(a => ["walk", "run", "leave", "flee"].includes(a.do)))) cam.a = (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2 + rand(-0.28, 0.28); // look down the street so everyone fits the tall frame
@@ -2594,16 +2764,16 @@ async function runBeat(i, my, clip) {
   for (const c of b.chat) {
     const sp = ents[c.who]; if (!sp) continue;
     setTimeout(() => { if (my === playToken) { showBubble(sp, c.text); sfx("pop"); } }, 200);
-    for (const e of Object.values(ents)) if (e.kind === "char" && e !== sp && !e.exploded && e.obj.position.distanceTo(sp.obj.position) < 18 && !b.actions.some(a => a.who === e.id)) e.faceTarget = sp;
+    for (const e of Object.values(ents)) if (e.kind === "char" && e !== sp && !e.exploded && e.obj.position.distanceTo(sp.obj.position) < 28 && !b.actions.some(a => a.who === e.id)) e.faceTarget = sp;
   }
   // a crowd reacts in a quick ripple, not in lockstep
   const nth = {};
-  b.actions.forEach(a => { const k = nth[a.who] === undefined ? (nth[a.who] = Object.keys(nth).length) : nth[a.who]; setTimeout(() => { if (my === playToken) perform(ents[a.who], a, i); }, 200 + Math.min(k, 8) * 110 + (a.delay || 0)); });
+  b.actions.filter(a => !begun.has(a)).forEach(a => { const k = nth[a.who] === undefined ? (nth[a.who] = Object.keys(nth).length) : nth[a.who]; setTimeout(() => { if (my === playToken) perform(ents[a.who], a, i); }, 200 + Math.min(k, 8) * 110 + (a.delay || 0)); });
   const cap = showCaption(b.line);
   const trips = b.actions.some(a => TRIPS.includes(a.do));
   await Promise.all([speakLine(b.line, cap, my, clip), wait(trips ? 2000 : 1300)]);
   // let whoever is on the move get there before cutting away
-  for (let k = 0; k < 20 && my === playToken && b.actions.some(a => !["leave", "flee"].includes(a.do) && ents[a.who] && !ents[a.who].exploded && (moving(ents[a.who]) || ents[a.who].queue.length)); k++) await wait(100);
+  for (let k = 0; k < 26 && my === playToken && b.actions.some(a => !["leave", "flee"].includes(a.do) && ents[a.who] && !ents[a.who].exploded && (moving(ents[a.who]) || CLOSE.includes(ents[a.who].act) || ents[a.who].queue.length)); k++) await wait(100);
   if (my !== playToken) return;
   await wait(80);
 }
@@ -2611,7 +2781,7 @@ function stop() {
   playToken++; stopVoice(); closeBus(); playing = false;
   capEl.textContent = ""; markBeat(-1);
   if (spec) buildWorld(spec);
-  cam.shot = "showcase"; cam.focus = null; cam.cut = true;
+  cam.shot = "showcase"; cam.focus = null; cam.group = null; cam.cut = true;
   $("#olText").textContent = "Tap to play";
   overlay.hidden = false;
 }
@@ -2775,9 +2945,10 @@ function renderGallery() {
 function loadVideo(v) {
   gallery.close();
   scriptEl.value = v.script || v.spec.beats.map(b => b.line).join(" "); $("#env").value = v.env || ""; $("#notes").value = v.notes || "";
-  if (v.spec.v !== 2) v.spec = normalize({ ...v.spec, props: v.spec.props.map(p => ({ ...p, x: p.x * 1.7, z: p.z * 1.7, rot: undefined })), characters: v.spec.characters.map(c => ({ ...c, x: c.x * 1.7, z: c.z })) }) || v.spec;
-  // rooms are deeper now: keep older videos' buildings behind the sidewalk
-  for (const p of v.spec.props) if (ROOMS[p.type] && Math.abs(p.z) > 12 && Math.abs(p.z) < 12.4 + FRONT[p.type]) p.z = Math.sign(p.z) * (12.4 + FRONT[p.type]);
+  if (v.spec.v !== 3) { // made for a smaller town: stretch it to today's size
+    const k = v.spec.v === 2 ? 1.4 : 2.4;
+    v.spec = normalize({ ...v.spec, props: v.spec.props.map(p => ({ ...p, x: p.x * k, z: p.z * k })), characters: v.spec.characters.map(c => ({ ...c, x: c.x * k, z: c.z * 1.4 })) }) || v.spec;
+  }
   checkScript(); saveDraft(); useSpec(v.spec, v.source);
   setStatus("Playing “" + videoTitle(v) + "”.");
 }
@@ -2800,7 +2971,7 @@ window.__itt.ents = () => ents;
 window.__itt.cam = cam;
 window.__itt.fetchVoice = fetchVoice;
 window.__itt.stage = quickStage;
-window.__itt.build = buildCharMesh; window.__itt.HAIRS = HAIRS; window.__itt.KINDS = KINDS; window.__itt.skyEnv = () => scene.environment;
+window.__itt.build = buildCharMesh; window.__itt.step = updateEnt; window.__itt.spread = spreadOut; window.__itt.HAIRS = HAIRS; window.__itt.KINDS = KINDS; window.__itt.skyEnv = () => scene.environment;
 window.__itt.showBubble = (id, text) => showBubble(ents[id], text);
 window.__itt.startAction = (id, act, to) => startAction(ents[id], act, to);
 })();
